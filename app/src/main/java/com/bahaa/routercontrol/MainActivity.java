@@ -396,7 +396,7 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout.LayoutParams visLp = new LinearLayout.LayoutParams(-1, -2);
         visLp.setMargins(0, dp(10), 0, 0);
         visibilityText.setLayoutParams(visLp);
-        home.addView(visibilityText);
+        content.addView(visibilityText);
         LinearLayout hideRow = new LinearLayout(this);
         hideRow.setOrientation(LinearLayout.HORIZONTAL);
         hideRow.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
