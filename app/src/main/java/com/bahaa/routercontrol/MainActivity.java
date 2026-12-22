@@ -1,6 +1,16 @@
 package com.bahaa.routercontrol;
 
+import android.app.DownloadManager;
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.ByteArrayOutputStream;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -130,6 +140,7 @@ public class MainActivity extends AppCompatActivity {
         setContentView(frame);
         showScreen(homeScreen, 0);
         refreshHomeStatus();
+        checkForUpdate(false);
     }
 
     // ---------- small view helpers ----------
@@ -198,7 +209,15 @@ public class MainActivity extends AppCompatActivity {
         scroll.setFillViewport(true);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(0, dp(12), 0, dp(20));
-        scroll.addView(content);
+        int screenDp = (int) (getResources().getDisplayMetrics().widthPixels
+                / getResources().getDisplayMetrics().density);
+        int contentWidth = screenDp > 680 ? dp(640) : -1;
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(contentWidth, -2);
+        clp.gravity = Gravity.CENTER_HORIZONTAL;
+        content.setLayoutParams(clp);
+        FrameLayout holder = new FrameLayout(this);
+        holder.addView(content);
+        scroll.addView(holder);
         LinearLayout wrap = new LinearLayout(this);
         wrap.setOrientation(LinearLayout.VERTICAL);
         wrap.addView(scroll, new LinearLayout.LayoutParams(-1, -1));
@@ -301,18 +320,29 @@ public class MainActivity extends AppCompatActivity {
         content.addView(info);
 
         // 4 action tiles
+        int widthDp = (int) (getResources().getDisplayMetrics().widthPixels
+                / getResources().getDisplayMetrics().density);
         LinearLayout tiles = new LinearLayout(this);
-        tiles.setOrientation(LinearLayout.HORIZONTAL);
-        tiles.setPadding(dp(12), dp(4), dp(12), dp(4));
-        tiles.addView(tile("▦", "الأجهزة", v -> { showScreen(devicesScreen, 1); scanDevices(); }));
-        tiles.addView(tile("◔", "اختبار السرعة", v -> showScreen(speedScreen, 0)));
-        tiles.addView(tile("≋", "قوة الإشارة", v -> showSignalStrength()));
-        tiles.addView(tile("⏻", "إعادة التشغيل", v -> confirmThen(
+        tiles.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout tilesRow1 = new LinearLayout(this);
+        tilesRow1.setOrientation(LinearLayout.HORIZONTAL);
+        tilesRow1.setPadding(dp(12), dp(4), dp(12), 0);
+        LinearLayout tilesRow2 = widthDp < 380 ? new LinearLayout(this) : tilesRow1;
+        if (tilesRow2 != tilesRow1) {
+            tilesRow2.setOrientation(LinearLayout.HORIZONTAL);
+            tilesRow2.setPadding(dp(12), 0, dp(12), dp(4));
+        }
+        tilesRow1.addView(tile("▦", "الأجهزة", v -> { showScreen(devicesScreen, 1); scanDevices(); }));
+        tilesRow1.addView(tile("◔", "اختبار السرعة", v -> showScreen(speedScreen, 0)));
+        tilesRow2.addView(tile("≋", "قوة الإشارة", v -> showSignalStrength()));
+        tilesRow2.addView(tile("⏻", "إعادة التشغيل", v -> confirmThen(
                 "إعادة تشغيل الراوتر؟",
                 "النت هيفصل عن كل الأجهزة حوالي دقيقتين لحد ما الراوتر يرجع يشتغل.",
                 () -> openRouterPage(
                     "إعادة التشغيل: هنوصلك لصفحة SYSTEM > Reboot/Restore. سجل دخول لو طلب، وبعدين اضغط زرار Reboot بنفسك للتأكيد، واستنى دقيقتين لحد ما الشبكة ترجع.",
                     "SYSTEM", "Reboot/Restore"))));
+        tiles.addView(tilesRow1);
+        if (tilesRow2 != tilesRow1) tiles.addView(tilesRow2);
         content.addView(tiles);
 
         content.addView(tealButton("تغيير اسم الشبكة ✎", v -> openRouterPage(
@@ -623,6 +653,8 @@ public class MainActivity extends AppCompatActivity {
             Toast.makeText(this, "الراوتر على: " + gatewayIp, Toast.LENGTH_SHORT).show();
         }));
         content.addView(outlinedButton("فتح صفحة الراوتر", v -> openRouterPage(passwordSteps())));
+        content.addView(tealButton("فحص التحديثات ⬇", v -> checkForUpdate(true)));
+        content.addView(text("إصدار التطبيق: " + appVersion(), 13, TEXT_MUTED, false));
 
         LinearLayout themeCard = card(CARD_BG);
         themeCard.addView(text("المظهر", 16, TEXT_DARK, true));
@@ -920,5 +952,98 @@ public class MainActivity extends AppCompatActivity {
                 });
             }
         });
+    }
+
+    // ---------- التحديث التلقائي من GitHub Releases ----------
+    private long updateDownloadId = -1;
+
+    private String appVersion() {
+        try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
+        catch (Exception e) { return "1.0"; }
+    }
+
+    private int compareVersions(String a, String b) {
+        String[] pa = a.replace("v", "").split("\\.");
+        String[] pb = b.replace("v", "").split("\\.");
+        for (int i = 0; i < Math.max(pa.length, pb.length); i++) {
+            int va = i < pa.length ? Integer.parseInt(pa[i].replaceAll("[^0-9]", "0")) : 0;
+            int vb = i < pb.length ? Integer.parseInt(pb[i].replaceAll("[^0-9]", "0")) : 0;
+            if (va != vb) return Integer.compare(va, vb);
+        }
+        return 0;
+    }
+
+    private void checkForUpdate(boolean manual) {
+        pool.execute(() -> {
+            try {
+                URL url = new URL("https://api.github.com/repos/bahaasaied/router-control/releases/latest");
+                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+                conn.setRequestProperty("Accept", "application/vnd.github+json");
+                conn.setConnectTimeout(10000);
+                conn.setReadTimeout(10000);
+                InputStream in = conn.getInputStream();
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] buf = new byte[4096]; int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                JSONObject rel = new JSONObject(out.toString("UTF-8"));
+                String tag = rel.optString("tag_name", "");
+                String apkUrl = null;
+                JSONArray assets = rel.optJSONArray("assets");
+                if (assets != null) for (int i = 0; i < assets.length(); i++) {
+                    JSONObject a = assets.getJSONObject(i);
+                    if (a.optString("name", "").endsWith(".apk"))
+                        apkUrl = a.optString("browser_download_url", null);
+                }
+                final String latest = tag, link = apkUrl;
+                runOnUiThread(() -> {
+                    if (link != null && compareVersions(latest, appVersion()) > 0) {
+                        new AlertDialog.Builder(this)
+                            .setTitle("فيه تحديث جديد " + latest)
+                            .setMessage("نسخة جديدة من التطبيق جاهزة. هننزلها ونثبتها فوق النسخة الحالية من غير ما تخسر أي إعدادات.")
+                            .setPositiveButton("نزّل وثبّت", (d, w) -> downloadUpdate(link))
+                            .setNegativeButton("بعدين", null)
+                            .show();
+                    } else if (manual) {
+                        Toast.makeText(this, "انت على أحدث نسخة (" + appVersion() + ")", Toast.LENGTH_LONG).show();
+                    }
+                });
+            } catch (Exception e) {
+                if (manual) runOnUiThread(() ->
+                    Toast.makeText(this, "مش قادر أفحص التحديثات دلوقتي، اتأكد من النت", Toast.LENGTH_LONG).show());
+            }
+        });
+    }
+
+    private void downloadUpdate(String apkUrl) {
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            Toast.makeText(this, "اسمح للتطبيق بتثبيت التحديثات من الإعدادات اللي هتفتح، وبعدين ارجع دوس فحص التحديثات", Toast.LENGTH_LONG).show();
+            startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + getPackageName())));
+            return;
+        }
+        DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+        DownloadManager.Request req = new DownloadManager.Request(Uri.parse(apkUrl));
+        req.setTitle("تحديث إدارة الراوتر");
+        req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+        req.setDestinationInExternalFilesDir(this, null, "router-update.apk");
+        updateDownloadId = dm.enqueue(req);
+        Toast.makeText(this, "بيتنزل التحديث...", Toast.LENGTH_SHORT).show();
+        BroadcastReceiver receiver = new BroadcastReceiver() {
+            @Override public void onReceive(Context c, Intent i) {
+                long id = i.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1);
+                if (id != updateDownloadId) return;
+                unregisterReceiver(this);
+                Uri uri = dm.getUriForDownloadedFile(id);
+                if (uri == null) return;
+                Intent install = new Intent(Intent.ACTION_VIEW);
+                install.setDataAndType(uri, "application/vnd.android.package-archive");
+                install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(install);
+            }
+        };
+        if (Build.VERSION.SDK_INT >= 33)
+            registerReceiver(receiver, new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE), Context.RECEIVER_EXPORTED);
+        else
+            registerReceiver(receiver, new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE));
     }
 }
