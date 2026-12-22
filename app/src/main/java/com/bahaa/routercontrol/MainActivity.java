@@ -111,6 +111,7 @@ public class MainActivity extends AppCompatActivity {
     // Speed widgets
     private TextView bigDownload, downloadValue, pingValue, uploadValue, speedStatus;
     private Button startSpeedButton;
+    private boolean speedRunning = false;
     // Settings widgets
     private EditText gatewayInput;
     // Router admin overlay
@@ -1094,7 +1095,10 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void speedTest() {
+        if (speedRunning) return;
+        speedRunning = true;
         startSpeedButton.setEnabled(false);
+        startSpeedButton.setText("جاري الاختبار...");
         speedStatus.setText("بقيس السرعة... استنى حوالي 15 ثانية");
         bigDownload.setText("…");
         pool.execute(() -> {
@@ -1137,13 +1141,17 @@ public class MainActivity extends AppCompatActivity {
                 runOnUiThread(() -> {
                     uploadValue.setText(String.format(Locale.US, "%.1f Mbps", uploadMbps));
                     speedStatus.setText("خلص القياس. دي سرعة موبايلك على الشبكة الحالية دلوقتي.");
+                    speedRunning = false;
                     startSpeedButton.setEnabled(true);
+                    startSpeedButton.setText("ابدأ الاختبار ▶");
                 });
             } catch (Exception e) {
                 runOnUiThread(() -> {
                     bigDownload.setText("—");
                     speedStatus.setText("حصلت مشكلة في القياس: " + e.getMessage());
+                    speedRunning = false;
                     startSpeedButton.setEnabled(true);
+                    startSpeedButton.setText("ابدأ الاختبار ▶");
                 });
             }
         });
