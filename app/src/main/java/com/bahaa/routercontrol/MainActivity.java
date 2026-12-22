@@ -1278,7 +1278,7 @@ public class MainActivity extends AppCompatActivity {
     private void directRouterAction(String action, String value, String steps, String... clicks) {
         if (adminPassword().isEmpty()) {
             Toast.makeText(this, "حط باسورد الراوتر الأول في الإعدادات عشان التحكم يبقى مباشر", Toast.LENGTH_LONG).show();
-            showScreen(settingsScreen);
+            showScreen(settingsScreen, 2);
             return;
         }
         directAction = action;
