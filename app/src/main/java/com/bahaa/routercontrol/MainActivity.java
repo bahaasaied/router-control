@@ -106,6 +106,7 @@ public class MainActivity extends AppCompatActivity {
     private final Set<String> newDeviceIps = new HashSet<>();
     private TextView connectedNowTitle;
     private ProgressBar scanProgress;
+    private LinearLayout blockedBox;
     private Button scanButton;
     private boolean importMode = false;
     private String directAction = null;
@@ -609,6 +610,15 @@ public class MainActivity extends AppCompatActivity {
         devicesList.setOrientation(LinearLayout.VERTICAL);
         devicesList.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
         content.addView(devicesList);
+        TextView blockedTitle = text("الأجهزة المحظورة", 17, TEXT_ON_DARK, true);
+        blockedTitle.setPadding(dp(20), dp(16), dp(20), dp(2));
+        content.addView(blockedTitle);
+        blockedBox = new LinearLayout(this);
+        blockedBox.setOrientation(LinearLayout.VERTICAL);
+        blockedBox.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
+        blockedBox.setPadding(dp(16), 0, dp(16), 0);
+        content.addView(blockedBox);
+        renderBlocked();
 
         TextView note = text("ملحوظة: بعض الأجهزة (خصوصاً الموبايلات) ممكن ما تردش على الفحص، والقائمة الأدق دايماً هي صفحة الراوتر نفسها (Connected Devices / DHCP Client List).",
                 13, TEXT_ON_DARK_MUTED, false);
@@ -653,14 +663,29 @@ public class MainActivity extends AppCompatActivity {
             block.setPadding(dp(18), dp(6), dp(18), dp(6));
             final String deviceIp = ip;
             final String deviceMac = mac;
+            final String blockName = customName != null ? customName : (name != null ? name : "جهاز");
             block.setOnClickListener(v -> confirmThen(
                     "حظر الجهاز ده؟",
-                    "راوترك شغال بوضع السماح (Only allow)، فالحظر معناه شيل الـ MAC بتاع الجهاز من قائمة المسموح لهم في صفحة MAC Authentication. الجهاز هيفصل ومش هيعرف يدخل تاني.",
-                    () -> openRouterPage(
-                        "حظر الجهاز " + deviceIp + (deviceMac != null ? " (" + deviceMac + ")" : "")
-                        + ": هنوصلك لصفحة WI-FI > MAC Authentication. في جدول Existing MAC filtering علّم على خانة Remove جنب الـ MAC بتاع الجهاز واضغط Remove Selected بنفسك. "
-                        + "خد بالك: ما تشيلش الـ MAC بتاع موبايلك انت عشان ما تقفلش على نفسك.",
-                        "WI-FI", "MAC Authentication")));
+                    "الجهاز هيفصل ومش هيعرف يدخل تاني، وهيظهر في قائمة الأجهزة المحظورة وتقدر ترجعه منها في أي وقت بزرار واحد.",
+                    () -> {
+                        String macToBlock = deviceMac;
+                        if (macToBlock == null) {
+                            for (String[] e : macEntries()) {
+                                if (e[1].equals(blockName)) { macToBlock = e[0]; break; }
+                            }
+                        }
+                        if (macToBlock == null) {
+                            Toast.makeText(this, "اعمل استيراد أسماء الأجهزة من الراوتر الأول عشان أعرف الـ MAC بتاعه", Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        addBlocked(macToBlock, blockName);
+                        removeMacEntry(macToBlock);
+                        renderBlocked();
+                        renderMacList();
+                        directRouterAction("blockmac", macToBlock,
+                            "بنحظر الجهاز " + blockName + ".",
+                            "WI-FI", "MAC Authentication");
+                    }));
             block.setLayoutParams(new LinearLayout.LayoutParams(0, dp(44), 1));
             btnRow.addView(block);
             Button rename = new Button(this);
@@ -1327,6 +1352,10 @@ public class MainActivity extends AppCompatActivity {
             + "for(var i=0;i<sels.length;i++){for(var j=0;j<sels[i].options.length;j++){var tx=sels[i].options[j].text.toLowerCase();"
             + "if((action=='whitelist_off'&&tx.indexOf('disable')>=0)||(action=='whitelist_on'&&(tx.indexOf('allow')>=0&&tx.indexOf('only')>=0)))"
             + "{sels[i].selectedIndex=j;fire(sels[i]);done=clickText(['apply settings','apply','save']);break;}}}}"
+            + "else if(action=='blockmac'){var ds=docs();for(var d=0;d<ds.length&&!done;d++){var trs=ds[d].querySelectorAll('tr');"
+            + "for(var i=0;i<trs.length;i++){if(trs[i].innerText.toUpperCase().indexOf(value.toUpperCase())>=0){"
+            + "var cb=trs[i].querySelector('input[type=checkbox]');if(cb){cb.checked=true;fire(cb);"
+            + "done=clickText(['remove selected','remove']);setTimeout(function(){clickText(['apply settings','apply','save']);},1500);break;}}}}}"
             + "else if(action=='reboot'){done=clickText(['reboot','restart']);}"
             + "if(done){try{RawtaryBridge.onDirectDone(action);}catch(e){}}"
             + "})()";
@@ -1436,6 +1465,70 @@ public class MainActivity extends AppCompatActivity {
         Set<String> set = new HashSet<>(prefs.getStringSet("mac_entries", new HashSet<>()));
         set.removeIf(e -> e.startsWith(mac + "|"));
         prefs.edit().putStringSet("mac_entries", set).apply();
+    }
+
+
+    private void renderBlocked() {
+        if (blockedBox == null) return;
+        blockedBox.removeAllViews();
+        String raw = getSharedPreferences("router_manager", MODE_PRIVATE).getString("blocked_entries", "");
+        if (raw.isEmpty()) {
+            blockedBox.addView(text("مفيش أجهزة محظورة. أي جهاز تحظره هيظهر هنا وتقدر ترجعه بزرار واحد.", 13, TEXT_ON_DARK_MUTED, false));
+            return;
+        }
+        for (String entry : raw.split(";")) {
+            String[] parts = entry.split("\\|", 2);
+            final String mac = parts[0];
+            final String name = parts.length > 1 ? parts[1] : "جهاز";
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.setBackground(rounded(0xFF4A1620, 14));
+            row.setPadding(dp(12), dp(10), dp(12), dp(10));
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
+            rlp.setMargins(0, dp(6), 0, 0);
+            row.setLayoutParams(rlp);
+            row.addView(text("🚫 " + name, 15, TEXT_ON_DARK, true));
+            row.addView(text(mac, 12, TEXT_ON_DARK_MUTED, false));
+            Button unblock = new Button(this);
+            unblock.setText("إلغاء الحظر ورجوع الجهاز");
+            unblock.setTextColor(Color.WHITE);
+            unblock.setAllCaps(false);
+            unblock.setBackground(rounded(TEAL, 12));
+            unblock.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(44)));
+            unblock.setOnClickListener(v -> {
+                removeBlocked(mac);
+                saveMacEntry(mac, name);
+                renderBlocked();
+                renderMacList();
+                directRouterAction("addmac", mac,
+                    "بنرجع الجهاز " + name + " للشبكة تاني.",
+                    "WI-FI", "MAC Authentication");
+            });
+            row.addView(unblock);
+            blockedBox.addView(row);
+        }
+    }
+
+    private void addBlocked(String mac, String name) {
+        SharedPreferences prefs = getSharedPreferences("router_manager", MODE_PRIVATE);
+        String raw = prefs.getString("blocked_entries", "");
+        if (!raw.contains(mac)) {
+            prefs.edit().putString("blocked_entries",
+                raw.isEmpty() ? mac + "|" + name : raw + ";" + mac + "|" + name).apply();
+        }
+    }
+
+    private void removeBlocked(String mac) {
+        SharedPreferences prefs = getSharedPreferences("router_manager", MODE_PRIVATE);
+        String raw = prefs.getString("blocked_entries", "");
+        StringBuilder sb = new StringBuilder();
+        for (String entry : raw.split(";")) {
+            if (!entry.startsWith(mac)) {
+                if (sb.length() > 0) sb.append(";");
+                sb.append(entry);
+            }
+        }
+        prefs.edit().putString("blocked_entries", sb.toString()).apply();
     }
 
     private void renderMacList() {
