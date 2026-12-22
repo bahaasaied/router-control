@@ -2,6 +2,8 @@ package com.bahaa.routercontrol;
 
 import android.app.DownloadManager;
 import android.content.BroadcastReceiver;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -451,6 +453,55 @@ public class MainActivity extends AppCompatActivity {
         banner.addView(bannerTitle);
         banner.addView(newDeviceBanner);
         content.addView(banner);
+
+
+        // إضافة جهاز بالـ MAC (قائمة السماح)
+        LinearLayout macCard = card(NAVY_CARD);
+        macCard.addView(text("➕ السماح لجهاز جديد بالـ MAC", 16, TEXT_ON_DARK, true));
+        macCard.addView(text("راوترك شغال بوضع السماح، فأي جهاز جديد لازم الـ MAC بتاعه يتضاف للقائمة الأول عشان يدخل. اكتبه هنا وهنوصلك لصفحة الإضافة والـ MAC منسوخ جاهز للصق.", 14, TEXT_ON_DARK_MUTED, false));
+        EditText macInput = new EditText(this);
+        macInput.setHint("AA:BB:CC:DD:EE:FF");
+        macInput.setTextColor(TEXT_ON_DARK);
+        macInput.setHintTextColor(TEXT_ON_DARK_MUTED);
+        macInput.setBackground(outlined(0xFF2A4A63, NAVY, 12));
+        macInput.setPadding(dp(14), dp(12), dp(14), dp(12));
+        LinearLayout.LayoutParams macLp = new LinearLayout.LayoutParams(-1, -2);
+        macLp.setMargins(0, dp(10), 0, dp(4));
+        macInput.setLayoutParams(macLp);
+        macCard.addView(macInput);
+        Button addMac = new Button(this);
+        addMac.setText("إضافة الجهاز ده");
+        addMac.setTextColor(Color.WHITE);
+        addMac.setTypeface(Typeface.DEFAULT_BOLD);
+        addMac.setAllCaps(false);
+        addMac.setBackground(rounded(TEAL, 14));
+        addMac.setPadding(dp(16), dp(12), dp(16), dp(12));
+        LinearLayout.LayoutParams addLp = new LinearLayout.LayoutParams(-1, -2);
+        addLp.setMargins(0, dp(8), 0, 0);
+        addMac.setLayoutParams(addLp);
+        addMac.setOnClickListener(v -> {
+            String raw = macInput.getText().toString().trim().toUpperCase(Locale.US)
+                    .replace("-", ":").replace(" ", "");
+            String hex = raw.replace(":", "");
+            if (!hex.matches("[0-9A-F]{12}")) {
+                Toast.makeText(this, "الـ MAC مش مظبوط، لازم 12 رقم وحرف زي AA:BB:CC:DD:EE:FF", Toast.LENGTH_LONG).show();
+                return;
+            }
+            StringBuilder mac = new StringBuilder();
+            for (int i = 0; i < 12; i += 2) {
+                if (i > 0) mac.append(":");
+                mac.append(hex.substring(i, i + 2));
+            }
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            cm.setPrimaryClip(ClipData.newPlainText("mac", mac.toString()));
+            openRouterPage(
+                "إضافة جهاز جديد: الـ MAC " + mac + " اتنسخ جاهز. هنوصلك لصفحة WI-FI > MAC Authentication. "
+                + "في خانة MAC address الصق الـ MAC (دوس مطولاً واختار لصق)، وبعدين اضغط Add، وبعدها Apply settings بنفسك. "
+                + "اتأكد إن الوضع على Only allow listed MACs زي ما هو، وما تغيروش.",
+                "WI-FI", "MAC Authentication");
+        });
+        macCard.addView(addMac);
+        content.addView(macCard);
 
         content.addView(tealButton("فحص الشبكة دلوقتي", v -> scanDevices()));
 
