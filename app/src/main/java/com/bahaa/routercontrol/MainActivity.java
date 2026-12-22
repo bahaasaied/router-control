@@ -110,6 +110,7 @@ public class MainActivity extends AppCompatActivity {
     private boolean importMode = false;
     private String directAction = null;
     private String directValue = null;
+    private android.app.ProgressDialog directProgress;
     // Speed widgets
     private TextView bigDownload, downloadValue, pingValue, uploadValue, speedStatus;
     private Button startSpeedButton;
@@ -919,8 +920,12 @@ public class MainActivity extends AppCompatActivity {
             }
             @JavascriptInterface public void onDirectDone(String action) {
                 directAction = null;
-                runOnUiThread(() -> Toast.makeText(MainActivity.this,
-                    "اتعملت بنجاح ✓ اقفل صفحة الراوتر", Toast.LENGTH_LONG).show());
+                runOnUiThread(() -> {
+                    if (directProgress != null) directProgress.dismiss();
+                    routerOverlay.setAlpha(1f);
+                    routerOverlay.setVisibility(View.GONE);
+                    Toast.makeText(MainActivity.this, "اتعملت بنجاح ✓", Toast.LENGTH_LONG).show();
+                });
             }
         }, "RawtaryBridge");
         webView.setWebViewClient(new WebViewClient() {
@@ -1278,7 +1283,19 @@ public class MainActivity extends AppCompatActivity {
         }
         directAction = action;
         directValue = value;
-        openRouterPage(steps + "\n\nالتطبيق هيعمل الخطوات لوحده، استنى لحد ما تظهر رسالة النجاح.", clicks);
+        openRouterPage(steps, clicks);
+        routerOverlay.setAlpha(0f);
+        directProgress = new android.app.ProgressDialog(this);
+        directProgress.setMessage("بنفذ على الراوتر... استنى شوية");
+        directProgress.setCancelable(false);
+        directProgress.show();
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+            if (directAction != null) {
+                if (directProgress != null) directProgress.dismiss();
+                routerOverlay.setAlpha(1f);
+                Toast.makeText(this, "التنفيذ التلقائي ما كملش، كمل الخطوة بنفسك من الصفحة دي", Toast.LENGTH_LONG).show();
+            }
+        }, 30000);
     }
 
     private void runDirectActionJs(WebView view) {
