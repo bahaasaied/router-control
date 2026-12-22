@@ -1329,7 +1329,7 @@ public class MainActivity extends AppCompatActivity {
                 routerOverlay.setAlpha(1f);
                 Toast.makeText(this, "التنفيذ التلقائي ما كملش، كمل الخطوة بنفسك من الصفحة دي", Toast.LENGTH_LONG).show();
             }
-        }, 30000);
+        }, 60000);
     }
 
     private void runDirectActionJs(WebView view) {
@@ -1374,7 +1374,7 @@ public class MainActivity extends AppCompatActivity {
             + "else if(action=='reboot'){done=clickText(['reboot','restart']);}"
             + "if(done){try{RawtaryBridge.onDirectDone(action);}catch(e){}}"
             + "})()";
-        for (int delay : new int[]{2000, 5000, 8000, 11000, 14000, 17000, 20000, 24000, 28000}) {
+        for (int delay : new int[]{2000, 5000, 8000, 11000, 14000, 17000, 20000, 24000, 28000, 32000, 36000, 40000, 45000, 50000, 55000}) {
             view.postDelayed(() -> { if (directAction != null) view.evaluateJavascript(js, null); }, delay);
         }
         view.postDelayed(() -> view.evaluateJavascript(js, null), 3500);
