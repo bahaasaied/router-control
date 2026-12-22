@@ -1220,13 +1220,13 @@ public class MainActivity extends AppCompatActivity {
             if (!macPat.matcher(tokens[i]).matches()) continue;
             String mac = tokens[i].replace("-", ":").toUpperCase(Locale.US);
             String ip = null, host = null;
-            for (int j = Math.max(0, i - 8); j < Math.min(tokens.length, i + 9); j++) {
+            for (int j = Math.max(0, i - 14); j < Math.min(tokens.length, i + 15); j++) {
                 String tok = tokens[j];
                 if (ip == null && ipPat.matcher(tok).matches()) ip = tok;
                 if (host == null && tok.length() >= 3 && tok.matches(".*[A-Za-z].*")
                         && !macPat.matcher(tok).matches() && !ipPat.matcher(tok).matches()
                         && !tok.matches("(?i)-?\\d+dBm") && !tok.contains(":")
-                        && !tok.matches("(?i)active|clients|host|name|mac|address|interface|uptime|noise|rssi|wlan.*|eth.*|status|wi-fi|network|applications|system|information|logout|home"))
+                        && !tok.matches("(?i)active|clients|host|name|mac|address|interface|uptime|noise|rssi|wlan.*|eth.*|status|wi-fi|network|applications|system|information|logout|home|edit|add|remove|selected|apply|existing|filtering|only|allow|deny|disable|enable|save|settings"))
                     host = tok;
             }
             if (host != null) {
@@ -1290,8 +1290,8 @@ public class MainActivity extends AppCompatActivity {
         for (String[] entry : entries) {
             final String mac = entry[0];
             LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
             row.setBackground(rounded(NAVY, 14));
             row.setPadding(dp(12), dp(10), dp(12), dp(10));
             LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
@@ -1321,7 +1321,8 @@ public class MainActivity extends AppCompatActivity {
                     .setNegativeButton("إلغاء", null)
                     .show();
             });
-            row.addView(rename);
+            rename.setLayoutParams(new LinearLayout.LayoutParams(0, dp(44), 1));
+            macBtns.addView(rename);
             Button delete = new Button(this);
             delete.setText("حذف");
             delete.setTextColor(RED);
