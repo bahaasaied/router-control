@@ -1343,6 +1343,10 @@ public class MainActivity extends AppCompatActivity {
         directProgress.setMessage("بنفذ على الراوتر... استنى شوية");
         directProgress.setCancelable(false);
         directProgress.show();
+        android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
+        for (int delay : new int[]{3000, 6000, 9000, 12000, 16000, 20000, 25000, 30000, 40000, 50000}) {
+            handler.postDelayed(() -> { if (directAction != null) runDirectActionJs(webView); }, delay);
+        }
         new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
             if (directAction != null) {
                 if (directProgress != null) directProgress.dismiss();
