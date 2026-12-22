@@ -610,8 +610,8 @@ public class MainActivity extends AppCompatActivity {
             LinearLayout row = card(isNew ? 0xFF4A1620 : NAVY_CARD);
             if (isNew) row.setBackground(outlined(RED, 0xFF4A1620, 20));
             LinearLayout line = new LinearLayout(this);
-            line.setOrientation(LinearLayout.HORIZONTAL);
-            line.setGravity(Gravity.CENTER_VERTICAL);
+            line.setOrientation(LinearLayout.VERTICAL);
+            line.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
 
             LinearLayout texts = new LinearLayout(this);
             texts.setOrientation(LinearLayout.VERTICAL);
@@ -623,7 +623,10 @@ public class MainActivity extends AppCompatActivity {
             texts.addView(text(ip, 14, TEXT_ON_DARK_MUTED, false));
             String mac = macs.get(ip);
             if (mac != null) texts.addView(text(mac, 12, TEXT_ON_DARK_MUTED, false));
-            line.addView(texts, new LinearLayout.LayoutParams(0, -2, 1));
+            line.addView(texts, new LinearLayout.LayoutParams(-1, -2));
+            LinearLayout btnRow = new LinearLayout(this);
+            btnRow.setOrientation(LinearLayout.HORIZONTAL);
+            btnRow.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
 
             Button block = new Button(this);
             block.setText("حظر");
@@ -641,7 +644,8 @@ public class MainActivity extends AppCompatActivity {
                         + ": هنوصلك لصفحة WI-FI > MAC Authentication. في جدول Existing MAC filtering علّم على خانة Remove جنب الـ MAC بتاع الجهاز واضغط Remove Selected بنفسك. "
                         + "خد بالك: ما تشيلش الـ MAC بتاع موبايلك انت عشان ما تقفلش على نفسك.",
                         "WI-FI", "MAC Authentication")));
-            line.addView(block);
+            block.setLayoutParams(new LinearLayout.LayoutParams(0, dp(44), 1));
+            btnRow.addView(block);
             Button rename = new Button(this);
             rename.setText("تسمية");
             rename.setTextColor(TEXT_ON_DARK);
@@ -666,7 +670,9 @@ public class MainActivity extends AppCompatActivity {
                         .setNegativeButton("إلغاء", null)
                         .show();
             });
-            line.addView(rename);
+            rename.setLayoutParams(new LinearLayout.LayoutParams(0, dp(44), 1));
+            btnRow.addView(rename);
+            line.addView(btnRow);
             row.addView(line);
             devicesList.addView(row);
         }
@@ -848,6 +854,19 @@ public class MainActivity extends AppCompatActivity {
         close.setAllCaps(false);
         close.setBackground(rounded(TEAL, 12));
         close.setOnClickListener(v -> routerOverlay.setVisibility(View.GONE));
+        Button importNow = new Button(this);
+        importNow.setText("استيراد الأسماء ⬇");
+        importNow.setTextColor(Color.WHITE);
+        importNow.setAllCaps(false);
+        importNow.setBackground(rounded(TEAL, 12));
+        importNow.setOnClickListener(v -> {
+            importMode = true;
+            webView.evaluateJavascript(
+                "(function(){var t='';function walk(w){try{t+=w.document.body.innerText+'\\n';for(var i=0;i<w.frames.length;i++)walk(w.frames[i]);}catch(e){}}walk(window);try{RawtaryBridge.onRouterText(t);}catch(e){}})()",
+                null);
+            Toast.makeText(this, "بقرأ أسماء الأجهزة من الصفحة...", Toast.LENGTH_SHORT).show();
+        });
+        header.addView(importNow);
         header.addView(close);
         overlay.addView(header);
 
@@ -871,10 +890,10 @@ public class MainActivity extends AppCompatActivity {
                 runPendingClicks();
                 if (importMode) {
                     view.postDelayed(() -> view.evaluateJavascript(
-                        "(function(){var t='';function walk(w){try{t+=w.document.body.innerText+'\n';for(var i=0;i<w.frames.length;i++)walk(w.frames[i]);}catch(e){}}walk(window);try{RawtaryBridge.onRouterText(t);}catch(e){}})()",
+                        "(function(){var t='';function walk(w){try{t+=w.document.body.innerText+'\n';for(var i=0;i<w.frames.length;i++)walk(w.frames[i]);}catch(e){}}walk(window);try{RawtaryBridge.onRouterText(t);}catch(e){}if(!window.__rawtaryTimer){window.__rawtaryTimer=setInterval(function(){var t2='';function w2(w){try{t2+=w.document.body.innerText+'\\n';for(var i=0;i<w.frames.length;i++)w2(w.frames[i]);}catch(e){}}w2(window);try{RawtaryBridge.onRouterText(t2);}catch(e){}},3000);}})()",
                         null), 2500);
                     view.postDelayed(() -> view.evaluateJavascript(
-                        "(function(){var t='';function walk(w){try{t+=w.document.body.innerText+'\n';for(var i=0;i<w.frames.length;i++)walk(w.frames[i]);}catch(e){}}walk(window);try{RawtaryBridge.onRouterText(t);}catch(e){}})()",
+                        "(function(){var t='';function walk(w){try{t+=w.document.body.innerText+'\n';for(var i=0;i<w.frames.length;i++)walk(w.frames[i]);}catch(e){}}walk(window);try{RawtaryBridge.onRouterText(t);}catch(e){}if(!window.__rawtaryTimer){window.__rawtaryTimer=setInterval(function(){var t2='';function w2(w){try{t2+=w.document.body.innerText+'\\n';for(var i=0;i<w.frames.length;i++)w2(w.frames[i]);}catch(e){}}w2(window);try{RawtaryBridge.onRouterText(t2);}catch(e){}},3000);}})()",
                         null), 6000);
                 }
             }
