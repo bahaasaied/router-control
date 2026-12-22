@@ -105,6 +105,7 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout macListBox;
     private final Set<String> newDeviceIps = new HashSet<>();
     private TextView connectedNowTitle;
+    private TextView visibilityText;
     private ProgressBar scanProgress;
     private LinearLayout blockedBox;
     private Button scanButton;
@@ -388,6 +389,14 @@ public class MainActivity extends AppCompatActivity {
                     else Toast.makeText(this, "الباسورد لازم 8 حروف على الأقل", Toast.LENGTH_SHORT).show();
                 }).setNegativeButton("إلغاء", null).show();
         }));
+        visibilityText = text("حالة الشبكة: دوس هنا للفحص", 14, TEXT_MUTED, true);
+        visibilityText.setPadding(dp(16), dp(12), dp(16), dp(12));
+        visibilityText.setBackground(rounded(CARD_BG, 16));
+        visibilityText.setOnClickListener(v -> checkVisibility());
+        LinearLayout.LayoutParams visLp = new LinearLayout.LayoutParams(-1, -2);
+        visLp.setMargins(0, dp(10), 0, 0);
+        visibilityText.setLayoutParams(visLp);
+        home.addView(visibilityText);
         LinearLayout hideRow = new LinearLayout(this);
         hideRow.setOrientation(LinearLayout.HORIZONTAL);
         hideRow.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
@@ -979,6 +988,17 @@ public class MainActivity extends AppCompatActivity {
             @JavascriptInterface public void onNavDone() {
                 pendingClicks = new String[0];
             }
+            @JavascriptInterface public void onVisibility(String state) {
+                runOnUiThread(() -> {
+                    if (visibilityText != null) {
+                        visibilityText.setText("hidden".equals(state) ? "حالة الشبكة: مخفية 🙈" : "حالة الشبكة: ظاهرة 👀");
+                    }
+                    if (directProgress != null) directProgress.dismiss();
+                    routerOverlay.setAlpha(1f);
+                    routerOverlay.setVisibility(View.GONE);
+                    directAction = null;
+                });
+            }
             @JavascriptInterface public void onDirectDone(String action) {
                 directAction = null;
                 runOnUiThread(() -> {
@@ -1356,6 +1376,15 @@ public class MainActivity extends AppCompatActivity {
         }, 60000);
     }
 
+    private void checkVisibility() {
+        if (adminPassword().isEmpty()) {
+            Toast.makeText(this, "احفظ باسورد الراوتر في الإعدادات الأول", Toast.LENGTH_LONG).show();
+            return;
+        }
+        visibilityText.setText("حالة الشبكة: جاري الفحص...");
+        directRouterAction("checkvis", "", "بنفحص حالة الشبكة.", "WI-FI", "2.4 GHz");
+    }
+
     private void runDirectActionJs(WebView view) {
         String action = directAction;
         String value = directValue == null ? "" : directValue;
@@ -1373,7 +1402,8 @@ public class MainActivity extends AppCompatActivity {
             + "if(action=='whitelist_off'||action=='whitelist_on'){var ds=docs();for(var d=0;d<ds.length&&!done;d++){var sels=ds[d].querySelectorAll('select');for(var i=0;i<sels.length;i++){for(var j=0;j<sels[i].options.length;j++){var tx=sels[i].options[j].text.toLowerCase();if((action=='whitelist_off'&&tx.indexOf('disable')>=0)||(action=='whitelist_on'&&tx.indexOf('allow')>=0)){sels[i].selectedIndex=j;fire(sels[i]);done=applyBtn();break;}}}}}"
             + "if(action=='blockmac'){var ds=docs();for(var d=0;d<ds.length&&!done;d++){var trs=ds[d].querySelectorAll('tr');for(var i=0;i<trs.length;i++){if((trs[i].innerText||'').toUpperCase().indexOf(value.toUpperCase())>=0){var cb=trs[i].querySelector('input[type=checkbox]');if(cb){cb.checked=true;fire(cb);var btns=ds[d].querySelectorAll('button,input[type=button],input[type=submit]');for(var j=0;j<btns.length;j++){if(((btns[j].innerText||btns[j].value||'')+'').toLowerCase().indexOf('remove')>=0){btns[j].click();done=true;break;}}break;}}}}}"
             + "if(action=='reboot'){var ds=docs();for(var d=0;d<ds.length&&!done;d++){var btns=ds[d].querySelectorAll('button,input[type=button],input[type=submit]');for(var j=0;j<btns.length;j++){var tx=((btns[j].innerText||btns[j].value||'')+'').trim().toLowerCase();if(tx=='reboot'||tx=='restart'){btns[j].click();done=true;break;}}}}"
-            + "if(done){try{RawtaryBridge.onDirectDone(action);}catch(e){}}"
+            + "if(action=='checkvis'){var el=byName('Wlan_cbHide');if(el){try{RawtaryBridge.onVisibility(el.checked?'hidden':'visible');}catch(e){}done=true;}}"
+            + "if(done&&action!='checkvis'){try{RawtaryBridge.onDirectDone(action);}catch(e){}}"
             + "})()";
         view.evaluateJavascript(js, null);
     }
