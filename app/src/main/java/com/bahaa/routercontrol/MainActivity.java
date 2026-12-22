@@ -1031,7 +1031,7 @@ public class MainActivity extends AppCompatActivity {
             + "var els=ds[d].querySelectorAll('a,button,li,td,span,div');var best=null;"
             + "for(var i=0;i<els.length;i++){var e=els[i];var tx=e.textContent.trim();"
             + "var hay=(tx+' '+(e.getAttribute&&((e.getAttribute('href')||'')+' '+(e.getAttribute('title')||'')+' '+(e.getAttribute('alt')||'')))).toLowerCase();if(hay.indexOf(t.toLowerCase())>=0&&tx.length<40){if(e.children.length===0){best=e;break;}if(!best)best=e;}}"
-            + "if(best){var el=best;for(var up=0;up<4&&el;up++){try{el.dispatchEvent(new MouseEvent('mousedown',{bubbles:true}));el.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}));el.click();}catch(e){}el=el.parentElement;}return true;}}return false;}"
+            + "if(best){var r=best.getBoundingClientRect();var cx=r.left+r.width/2,cy=r.top+r.height/2;var ds2=docs();for(var dd=0;dd<ds2.length;dd++){try{var at=ds2[dd].elementFromPoint(cx,cy);if(at){at.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,clientX:cx,clientY:cy}));at.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,clientX:cx,clientY:cy}));at.click();}}catch(e){}}var el=best;for(var up=0;up<4&&el;up++){try{el.click();}catch(e){}el=el.parentElement;}return true;}}return false;}"
             + "var timer=setInterval(function(){tries++;"
             + "if(idx>=targets.length){clearInterval(timer);try{RawtaryBridge.onNavDone();}catch(e){}return;}if(tries>40){clearInterval(timer);return;}"
             + "if(clickTarget(targets[idx])){try{RawtaryBridge.onNavLog('دست على '+targets[idx]);}catch(e){}idx++;tries=0;}else if(tries==20){try{RawtaryBridge.onNavLog('مش لاقي '+targets[idx]);}catch(e){}}"
