@@ -33,6 +33,7 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -104,6 +105,8 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout macListBox;
     private final Set<String> newDeviceIps = new HashSet<>();
     private TextView connectedNowTitle;
+    private ProgressBar scanProgress;
+    private Button scanButton;
     private boolean importMode = false;
     // Speed widgets
     private TextView bigDownload, downloadValue, pingValue, uploadValue, speedStatus;
@@ -558,7 +561,15 @@ public class MainActivity extends AppCompatActivity {
         content.addView(macCard);
         renderMacList();
 
-        content.addView(tealButton("فحص الشبكة دلوقتي", v -> scanDevices()));
+        scanButton = tealButton("فحص الشبكة دلوقتي", v -> scanDevices());
+        content.addView(scanButton);
+        scanProgress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        scanProgress.setIndeterminate(true);
+        scanProgress.setVisibility(View.GONE);
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, dp(6));
+        plp.setMargins(dp(20), dp(4), dp(20), dp(4));
+        scanProgress.setLayoutParams(plp);
+        content.addView(scanProgress);
         content.addView(outlinedButton("استيراد أسماء الأجهزة من الراوتر ⬇", v -> {
             importMode = true;
             openRouterPage(
@@ -854,10 +865,10 @@ public class MainActivity extends AppCompatActivity {
                 runPendingClicks();
                 if (importMode) {
                     view.postDelayed(() -> view.evaluateJavascript(
-                        "(function(){try{RawtaryBridge.onRouterText(document.body.innerText);}catch(e){}})()",
+                        "(function(){var t='';function walk(w){try{t+=w.document.body.innerText+'\n';for(var i=0;i<w.frames.length;i++)walk(w.frames[i]);}catch(e){}}walk(window);try{RawtaryBridge.onRouterText(t);}catch(e){}})()",
                         null), 2500);
                     view.postDelayed(() -> view.evaluateJavascript(
-                        "(function(){try{RawtaryBridge.onRouterText(document.body.innerText);}catch(e){}})()",
+                        "(function(){var t='';function walk(w){try{t+=w.document.body.innerText+'\n';for(var i=0;i<w.frames.length;i++)walk(w.frames[i]);}catch(e){}}walk(window);try{RawtaryBridge.onRouterText(t);}catch(e){}})()",
                         null), 6000);
                 }
             }
@@ -952,6 +963,9 @@ public class MainActivity extends AppCompatActivity {
         }
         String prefix = gateway.substring(0, gateway.lastIndexOf('.') + 1);
         devicesSubtitle.setText("بفحص الشبكة... استنى شوية");
+        scanProgress.setVisibility(View.VISIBLE);
+        scanButton.setEnabled(false);
+        scanButton.setText("جاري الفحص...");
         pool.execute(() -> {
             List<Future<String[]>> futures = new ArrayList<>();
             for (int i = 1; i <= 254; i++) {
@@ -991,6 +1005,9 @@ public class MainActivity extends AppCompatActivity {
                 }
             }
             runOnUiThread(() -> {
+                scanProgress.setVisibility(View.GONE);
+                scanButton.setEnabled(true);
+                scanButton.setText("فحص الشبكة دلوقتي");
                 devicesSubtitle.setText("الأجهزة اللي ردت على الشبكة: " + found.size());
                 String scanTime = new SimpleDateFormat("HH:mm", Locale.US).format(new Date());
                 connectedNowTitle.setText("الأجهزة المتصلة دلوقتي (" + found.size() + ") — آخر فحص " + scanTime);
