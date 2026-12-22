@@ -1362,57 +1362,17 @@ public class MainActivity extends AppCompatActivity {
         String js = "(function(){var action=" + org.json.JSONObject.quote(action)
             + ";var value=" + org.json.JSONObject.quote(value) + ";"
             + "function docs(){var out=[];function walk(w){try{out.push(w.document);for(var i=0;i<w.frames.length;i++)walk(w.frames[i]);}catch(e){}}walk(window);return out;}"
-            + "function fire(el){el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}"
-            + "function clickText(words){var ds=docs();for(var d=0;d<ds.length;d++){var els=ds[d].querySelectorAll('button,input[type=submit],input[type=button],a');"
-            + "for(var i=0;i<els.length;i++){var tx=((els[i].innerText||els[i].value||'')+'').trim().toLowerCase();"
-            + "for(var j=0;j<words.length;j++)if(tx==words[j]||tx.indexOf(words[j])>=0){els[i].click();return true;}}}return false;}"
-            + "function findInput(keys,type){var ds=docs();for(var d=0;d<ds.length;d++){var ins=ds[d].querySelectorAll('input');"
-            + "for(var i=0;i<ins.length;i++){var n=((ins[i].name||'')+' '+(ins[i].id||'')+' '+(ins[i].placeholder||'')).toLowerCase();"
-            + "if(type&&ins[i].type!=type)continue;for(var j=0;j<keys.length;j++)if(n.indexOf(keys[j])>=0)return ins[i];}}return null;}"
             + "function byName(n){var ds=docs();for(var d=0;d<ds.length;d++){var el=ds[d].querySelector('[name=\"'+n+'\"],#'+n);if(el)return el;}return null;}"
-            + "function applyBtn(){var b=byName('Wlan_Submit');if(b){b.click();return true;}return clickText(['apply settings','apply','save']);}"
+            + "function fire(el){el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}"
+            + "function applyBtn(){var b=byName('Wlan_Submit');if(b){b.click();return true;}return false;}"
             + "var done=false;"
             + "if(action=='ssid'){var el=byName('Wlan_Ssid');if(el){el.value=value;fire(el);done=applyBtn();}}"
-            + "else if(action=='wifipass'){var el=byName('WlanWpa_SharedKey');if(el){el.value=value;fire(el);done=applyBtn();}}"
-            + "else if(action=='hide'||action=='unhide'){var el=byName('Wlan_cbHide');if(el){if(el.checked!==(action=='hide'))el.click();el.checked=(action=='hide');fire(el);done=applyBtn();}}"
+            + "if(action=='wifipass'){var el=byName('WlanWpa_SharedKey');if(el){el.value=value;fire(el);done=applyBtn();}}"
+            + "if(action=='hide'||action=='unhide'){var el=byName('Wlan_cbHide');if(el){if(el.checked!==(action=='hide'))el.click();el.checked=(action=='hide');fire(el);done=applyBtn();}}"
             + "try{RawtaryBridge.onNavLog(action+' done='+done);}catch(e){}"
             + "if(done){try{RawtaryBridge.onDirectDone(action);}catch(e){}}"
-            + "if(!done&&action=='ssid'){var el=findInput(['ssid','network name','wlan name'],'text')||findInput(['ssid'],'');"
-            + "if(el){el.value=value;fire(el);done=clickText(['apply settings','apply','save']);}}"
-            + "else if(!done&&action=='wifipass'){var el=findInput(['psk','key','pass'],'password')||findInput(['psk','key'],'');"
-            + "if(el){el.value=value;fire(el);done=clickText(['apply settings','apply','save']);}}"
-            + "else if(!done&&(action=='hide'||action=='unhide')){var ds=docs();var label=null;"
-            + "for(var d=0;d<ds.length&&!label;d++){var els=ds[d].querySelectorAll('*');"
-            + "for(var i=0;i<els.length;i++){if(els[i].children.length===0&&(els[i].textContent||'').toLowerCase().indexOf('hide wi-fi')>=0){label=els[i];break;}}}"
-            + "if(label){var ly=label.getBoundingClientRect().top+label.getBoundingClientRect().height/2;var bestCb=null,bestDist=1e9;"
-            + "for(var d2=0;d2<ds.length;d2++){var cbs=ds[d2].querySelectorAll('input[type=checkbox]');"
-            + "for(var j=0;j<cbs.length;j++){var r=cbs[j].getBoundingClientRect();var dist=Math.abs((r.top+r.height/2)-ly);"
-            + "if(dist<bestDist){bestDist=dist;bestCb=cbs[j];}}}"
-            + "if(bestCb&&bestDist<60){if(bestCb.checked!==(action=='hide'))bestCb.click();"
-            + "bestCb.checked=(action=='hide');fire(bestCb);done=clickText(['apply settings','apply','save']);}}"
-            + "if(done){try{RawtaryBridge.onNavLog('علمت على الخانة ودست Apply');}catch(e){}}else{try{RawtaryBridge.onNavLog(label?'لقيت الاسم بس مش الخانة':'مش لاقي اسم الخانة');}catch(e){}}}"
-            + "else if(action=='addmac'){var el=findInput(['mac'],'text')||findInput(['mac'],'');"
-            + "if(el){el.value=value;fire(el);done=clickText(['add']);setTimeout(function(){clickText(['apply settings','apply','save']);},1500);}}"
-            + "else if(action=='whitelist_off'||action=='whitelist_on'){var ds=docs();"
-            + "for(var d=0;d<ds.length&&!done;d++){var sels=ds[d].querySelectorAll('select');"
-            + "for(var i=0;i<sels.length;i++){for(var j=0;j<sels[i].options.length;j++){var tx=sels[i].options[j].text.toLowerCase();"
-            + "if((action=='whitelist_off'&&tx.indexOf('disable')>=0)||(action=='whitelist_on'&&(tx.indexOf('allow')>=0&&tx.indexOf('only')>=0)))"
-            + "{sels[i].selectedIndex=j;fire(sels[i]);done=clickText(['apply settings','apply','save']);break;}}}}"
-            + "else if(action=='blockmac'){var ds=docs();for(var d=0;d<ds.length&&!done;d++){var trs=ds[d].querySelectorAll('tr');"
-            + "for(var i=0;i<trs.length;i++){if(trs[i].innerText.toUpperCase().indexOf(value.toUpperCase())>=0){"
-            + "var cb=trs[i].querySelector('input[type=checkbox]');if(cb){cb.checked=true;fire(cb);"
-            + "done=clickText(['remove selected','remove']);setTimeout(function(){clickText(['apply settings','apply','save']);},1500);break;}}}}}"
-            + "else if(action=='reboot'){done=clickText(['reboot','restart']);}"
-            + "if(done){try{RawtaryBridge.onDirectDone(action);}catch(e){}}"
             + "})()";
-        for (int delay : new int[]{2000, 5000, 8000, 11000, 14000, 17000, 20000, 24000, 28000, 32000, 36000, 40000, 45000, 50000, 55000}) {
-            view.postDelayed(() -> { if (directAction != null) view.evaluateJavascript(js, null); }, delay);
-        }
-        view.postDelayed(() -> view.evaluateJavascript(js, null), 3500);
-        view.postDelayed(() -> view.evaluateJavascript(js, null), 7000);
-        view.postDelayed(() -> view.evaluateJavascript(js, null), 13000);
-        view.postDelayed(() -> view.evaluateJavascript(js, null), 20000);
-        view.postDelayed(() -> view.evaluateJavascript(js, null), 27000);
+        view.evaluateJavascript(js, null);
     }
 
     private void importRouterRows(String rows) {
