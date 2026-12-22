@@ -108,6 +108,8 @@ public class MainActivity extends AppCompatActivity {
     private ProgressBar scanProgress;
     private Button scanButton;
     private boolean importMode = false;
+    private String directAction = null;
+    private String directValue = null;
     // Speed widgets
     private TextView bigDownload, downloadValue, pingValue, uploadValue, speedStatus;
     private Button startSpeedButton;
@@ -354,21 +356,40 @@ public class MainActivity extends AppCompatActivity {
         tilesRow2.addView(tile("↻", "إعادة التشغيل", v -> confirmThen(
                 "إعادة تشغيل الراوتر؟",
                 "النت هيفصل عن كل الأجهزة حوالي دقيقتين لحد ما الراوتر يرجع يشتغل.",
-                () -> openRouterPage(
-                    "إعادة التشغيل: هنوصلك لصفحة SYSTEM > Reboot/Restore. سجل دخول لو طلب، وبعدين اضغط زرار Reboot بنفسك للتأكيد، واستنى دقيقتين لحد ما الشبكة ترجع.",
+                () -> directRouterAction("reboot", "",
+                    "بنعمل إعادة تشغيل للراوتر، استنى دقيقتين لحد ما الشبكة ترجع.",
                     "SYSTEM", "Reboot/Restore"))));
         content.addView(tiles);
 
-        content.addView(tealButton("تغيير اسم الشبكة ✎", v -> openRouterPage(
-                "تغيير اسم الشبكة: هنوصلك لصفحة WI-FI > 2.4 GHz. غير خانة Wi-Fi 2.4 GHz network name (SSID) واضغط Apply settings بنفسك. الأجهزة هتحتاج تتصل بالاسم الجديد. لو شبكة 5 GHz شغالة عندك، غير اسمها من WI-FI > 5 GHz كمان.",
-                "WI-FI", "2.4 GHz")));
-        content.addView(outlinedButton("تغيير الباسورد 🔒", v -> confirmThen(
-                "تغيير باسورد الواي فاي؟",
-                "أول ما تغير الباسورد، كل الأجهزة هتفصل ولازم توصلها بالباسورد الجديد.",
-                () -> openRouterPage(passwordSteps(), "WI-FI", "2.4 GHz"))));
-        content.addView(outlinedButton("إخفاء الشبكة 🙈", v -> openRouterPage(
-                "إخفاء الشبكة: هنوصلك لصفحة WI-FI > 2.4 GHz. علّم على خانة Hide Wi-Fi network واضغط Apply settings بنفسك. بعدها اسم الشبكة مش هيظهر في البحث، وهتوصل أجهزتك بإدخال الاسم والباسورد يدوياً. ملحوظة: الإخفاء مش حماية حقيقية لوحده، الباسورد القوي هو الأساس.",
-                "WI-FI", "2.4 GHz")));
+        content.addView(tealButton("تغيير اسم الشبكة ✎", v -> {
+            EditText input = new EditText(this);
+            input.setHint("اسم الشبكة الجديد");
+            new AlertDialog.Builder(this).setTitle("تغيير اسم الشبكة").setView(input)
+                .setPositiveButton("تغيير", (d, w) -> {
+                    String v2 = input.getText().toString().trim();
+                    if (!v2.isEmpty()) directRouterAction("ssid", v2,
+                        "بنغير اسم الشبكة لــ " + v2 + ". بعدها موبايلك هيفصل ولازم تتصل بالاسم الجديد.",
+                        "WI-FI", "2.4 GHz");
+                }).setNegativeButton("إلغاء", null).show();
+        }));
+        content.addView(outlinedButton("تغيير الباسورد 🔒", v -> {
+            EditText input = new EditText(this);
+            input.setHint("باسورد الواي فاي الجديد (8 حروف على الأقل)");
+            new AlertDialog.Builder(this).setTitle("تغيير باسورد الواي فاي")
+                .setMessage("أول ما يتغير، كل الأجهزة هتفصل ولازم توصلها بالباسورد الجديد.")
+                .setView(input)
+                .setPositiveButton("تغيير", (d, w) -> {
+                    String v2 = input.getText().toString().trim();
+                    if (v2.length() >= 8) directRouterAction("wifipass", v2,
+                        "بنغير باسورد الواي فاي. بعدها اتصل بالباسورد الجديد.",
+                        "WI-FI", "2.4 GHz");
+                    else Toast.makeText(this, "الباسورد لازم 8 حروف على الأقل", Toast.LENGTH_SHORT).show();
+                }).setNegativeButton("إلغاء", null).show();
+        }));
+        content.addView(outlinedButton("إخفاء الشبكة 🙈", v -> confirmThen(
+                "إخفاء الشبكة؟",
+                "اسم الشبكة مش هيظهر في البحث، وهتوصل أجهزتك بإدخال الاسم والباسورد يدوياً.",
+                () -> directRouterAction("hide", "", "بنخفي الشبكة.", "WI-FI", "2.4 GHz"))));
         LinearLayout securityCard = card(TEAL_LIGHT);
         securityCard.addView(text("🛡 فحص أمان سريع", 16, TEXT_DARK, true));
         securityCard.addView(text("• خلي وضع الأمان WPA2 (AES) مش WPA/TKIP القديم\n• باسورد واي فاي طويل ومختلف عن باسورد الأدمن\n• اقفل WPS لو مش بتستخدمه\n• راجع قائمة الأجهزة المتصلة من وقت للتاني",
@@ -534,11 +555,7 @@ public class MainActivity extends AppCompatActivity {
         wlOff.setOnClickListener(v -> confirmThen(
             "إلغاء الوايت ليست؟",
             "كده أي جهاز معاه باسورد الواي فاي هيدخل الشبكة عادي من غير ما تضيف الـ MAC بتاعه. القائمة اللي حاططها هتفضل محفوظة في الراوتر وتقدر ترجع تشغلها تاني.",
-            () -> openRouterPage(
-                "إلغاء الوايت ليست: هنوصلك لصفحة WI-FI > MAC Authentication. "
-                + "في خانة MAC filtering mode اختار Disable، وبعدين اضغط Apply settings بنفسك. "
-                + "كده الأجهزة هتدخل بالباسورد بس.",
-                "WI-FI", "MAC Authentication")));
+            () -> directRouterAction("whitelist_off", "", "بنلغي الوايت ليست، الأجهزة هتدخل بالباسورد عادي.", "WI-FI", "MAC Authentication")));
         wlRow.addView(wlOff);
         Button wlOn = new Button(this);
         wlOn.setText("تشغيل الوايت ليست");
@@ -553,10 +570,7 @@ public class MainActivity extends AppCompatActivity {
         wlOn.setOnClickListener(v -> confirmThen(
             "تشغيل الوايت ليست تاني؟",
             "كده بس الأجهزة اللي الـ MAC بتاعها في القائمة هي اللي هتدخل، وأي جهاز تاني هيفصل حتى لو معاه الباسورد. اتأكد إن موبايلك نفسه في القائمة قبل ما تشغلها عشان ما تقفلش على نفسك.",
-            () -> openRouterPage(
-                "تشغيل الوايت ليست: هنوصلك لصفحة WI-FI > MAC Authentication. "
-                + "في خانة MAC filtering mode اختار Only allow listed MACs، وبعدين اضغط Apply settings بنفسك.",
-                "WI-FI", "MAC Authentication")));
+            () -> directRouterAction("whitelist_on", "", "بنشغل الوايت ليست، بس الأجهزة المسموح لها هتدخل.", "WI-FI", "MAC Authentication")));
         wlRow.addView(wlOn);
         macCard.addView(wlRow);
         macCard.addView(text("الأجهزة المسموح لها عندك", 15, TEXT_ON_DARK, true));
@@ -767,6 +781,20 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout buildSettingsScreen() {
         LinearLayout content = new LinearLayout(this);
         addTitle(content, "الإعدادات", "إعدادات الاتصال بالراوتر", TEXT_DARK, TEXT_MUTED);
+        LinearLayout passCard = card(CARD_BG);
+        passCard.addView(text("باسورد الراوتر للتحكم المباشر", 16, TEXT_DARK, true));
+        passCard.addView(text("اكتبه مرة واحدة ويتحفظ على موبايلك بس، عشان التطبيق يسجل دخول ويعمل التغييرات لوحده من غير ما تفتح صفحة الراوتر.", 13, TEXT_MUTED, false));
+        EditText adminPassInput = new EditText(this);
+        adminPassInput.setHint("باسورد صفحة الراوتر");
+        adminPassInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        adminPassInput.setText(adminPassword());
+        passCard.addView(adminPassInput);
+        passCard.addView(tealButton("حفظ باسورد الراوتر", v -> {
+            getSharedPreferences("router_manager", MODE_PRIVATE).edit()
+                .putString("admin_pass", adminPassInput.getText().toString()).apply();
+            Toast.makeText(this, "اتحفظ ✓ دلوقتي التحكم هيبقى مباشر", Toast.LENGTH_SHORT).show();
+        }));
+        content.addView(passCard);
 
         LinearLayout gatewayCard = card(CARD_BG);
         gatewayCard.addView(text("عنوان IP الراوتر (Gateway)", 15, TEXT_DARK, true));
@@ -889,10 +917,17 @@ public class MainActivity extends AppCompatActivity {
             @JavascriptInterface public void onRouterRows(String rows) {
                 importRouterRows(rows);
             }
+            @JavascriptInterface public void onDirectDone(String action) {
+                directAction = null;
+                runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                    "اتعملت بنجاح ✓ اقفل صفحة الراوتر", Toast.LENGTH_LONG).show());
+            }
         }, "RawtaryBridge");
         webView.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView view, String url) {
                 runPendingClicks();
+                autoLoginJs(view);
+                if (directAction != null) runDirectActionJs(view);
                 if (importMode) {
                     view.postDelayed(() -> view.evaluateJavascript(
                         "(function(){var t='';function walk(w){try{t+=w.document.body.innerText+'\n';for(var i=0;i<w.frames.length;i++)walk(w.frames[i]);}catch(e){}}walk(window);try{RawtaryBridge.onRouterText(t);}catch(e){}try{var rows='';function wr(w){try{var trs=w.document.querySelectorAll('tr');for(var i=0;i<trs.length;i++){var cells=trs[i].querySelectorAll('td,th');var parts=[];for(var j=0;j<cells.length;j++)parts.push(cells[j].innerText.trim());if(parts.length)rows+=parts.join('|')+'\\n';}for(var k=0;k<w.frames.length;k++)wr(w.frames[k]);}catch(e){}}wr(window);RawtaryBridge.onRouterRows(rows);}catch(e){}if(!window.__rawtaryTimer){window.__rawtaryTimer=setInterval(function(){var t2='';function w2(w){try{t2+=w.document.body.innerText+'\\n';for(var i=0;i<w.frames.length;i++)w2(w.frames[i]);}catch(e){}}w2(window);try{RawtaryBridge.onRouterText(t2);}catch(e){}},3000);}})()",
@@ -1214,6 +1249,73 @@ public class MainActivity extends AppCompatActivity {
     }
 
 
+
+
+    private String adminPassword() {
+        return getSharedPreferences("router_manager", MODE_PRIVATE).getString("admin_pass", "");
+    }
+
+    private void autoLoginJs(WebView view) {
+        String pass = adminPassword();
+        if (pass.isEmpty()) return;
+        String js = "(function(){function walk(w){try{var ins=w.document.querySelectorAll('input');"
+            + "var u=null,p=null;for(var i=0;i<ins.length;i++){var t=(ins[i].type||'').toLowerCase();"
+            + "var n=((ins[i].name||'')+(ins[i].id||'')).toLowerCase();"
+            + "if(t=='password')p=ins[i];else if(t=='text'||t=='')u=ins[i];}"
+            + "if(p&&!p.value){if(u)u.value='admin';p.value=" + org.json.JSONObject.quote(pass) + ";"
+            + "var btns=w.document.querySelectorAll('button,input[type=submit],input[type=button]');"
+            + "for(var j=0;j<btns.length;j++){var tx=(btns[j].innerText||btns[j].value||'').toLowerCase();"
+            + "if(tx.indexOf('login')>=0||tx.indexOf('log in')>=0||tx.indexOf('sign')>=0){btns[j].click();break;}}}"
+            + "for(var k=0;k<w.frames.length;k++)walk(w.frames[k]);}catch(e){}}walk(window);})()";
+        view.postDelayed(() -> view.evaluateJavascript(js, null), 1200);
+    }
+
+    private void directRouterAction(String action, String value, String steps, String... clicks) {
+        if (adminPassword().isEmpty()) {
+            Toast.makeText(this, "حط باسورد الراوتر الأول في الإعدادات عشان التحكم يبقى مباشر", Toast.LENGTH_LONG).show();
+            showScreen(settingsScreen);
+            return;
+        }
+        directAction = action;
+        directValue = value;
+        openRouterPage(steps + "\n\nالتطبيق هيعمل الخطوات لوحده، استنى لحد ما تظهر رسالة النجاح.", clicks);
+    }
+
+    private void runDirectActionJs(WebView view) {
+        String action = directAction;
+        String value = directValue == null ? "" : directValue;
+        String js = "(function(){var action=" + org.json.JSONObject.quote(action)
+            + ";var value=" + org.json.JSONObject.quote(value) + ";"
+            + "function docs(){var out=[];function walk(w){try{out.push(w.document);for(var i=0;i<w.frames.length;i++)walk(w.frames[i]);}catch(e){}}walk(window);return out;}"
+            + "function fire(el){el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}"
+            + "function clickText(words){var ds=docs();for(var d=0;d<ds.length;d++){var els=ds[d].querySelectorAll('button,input[type=submit],input[type=button],a');"
+            + "for(var i=0;i<els.length;i++){var tx=((els[i].innerText||els[i].value||'')+'').trim().toLowerCase();"
+            + "for(var j=0;j<words.length;j++)if(tx==words[j]||tx.indexOf(words[j])>=0){els[i].click();return true;}}}return false;}"
+            + "function findInput(keys,type){var ds=docs();for(var d=0;d<ds.length;d++){var ins=ds[d].querySelectorAll('input');"
+            + "for(var i=0;i<ins.length;i++){var n=((ins[i].name||'')+' '+(ins[i].id||'')+' '+(ins[i].placeholder||'')).toLowerCase();"
+            + "if(type&&ins[i].type!=type)continue;for(var j=0;j<keys.length;j++)if(n.indexOf(keys[j])>=0)return ins[i];}}return null;}"
+            + "var done=false;"
+            + "if(action=='ssid'){var el=findInput(['ssid','network name','wlan name'],'text')||findInput(['ssid'],'');"
+            + "if(el){el.value=value;fire(el);done=clickText(['apply settings','apply','save']);}}"
+            + "else if(action=='wifipass'){var el=findInput(['psk','key','pass'],'password')||findInput(['psk','key'],'');"
+            + "if(el){el.value=value;fire(el);done=clickText(['apply settings','apply','save']);}}"
+            + "else if(action=='hide'){var ds=docs();for(var d=0;d<ds.length&&!done;d++){var ins=ds[d].querySelectorAll('input[type=checkbox]');"
+            + "for(var i=0;i<ins.length;i++){var n=((ins[i].name||'')+' '+(ins[i].id||'')).toLowerCase();"
+            + "var lab=ins[i].parentElement?ins[i].parentElement.innerText:'';"
+            + "if(n.indexOf('hide')>=0||lab.toLowerCase().indexOf('hide')>=0){ins[i].checked=true;fire(ins[i]);done=clickText(['apply settings','apply','save']);break;}}}}"
+            + "else if(action=='addmac'){var el=findInput(['mac'],'text')||findInput(['mac'],'');"
+            + "if(el){el.value=value;fire(el);done=clickText(['add']);setTimeout(function(){clickText(['apply settings','apply','save']);},1500);}}"
+            + "else if(action=='whitelist_off'||action=='whitelist_on'){var ds=docs();"
+            + "for(var d=0;d<ds.length&&!done;d++){var sels=ds[d].querySelectorAll('select');"
+            + "for(var i=0;i<sels.length;i++){for(var j=0;j<sels[i].options.length;j++){var tx=sels[i].options[j].text.toLowerCase();"
+            + "if((action=='whitelist_off'&&tx.indexOf('disable')>=0)||(action=='whitelist_on'&&(tx.indexOf('allow')>=0&&tx.indexOf('only')>=0)))"
+            + "{sels[i].selectedIndex=j;fire(sels[i]);done=clickText(['apply settings','apply','save']);break;}}}}"
+            + "else if(action=='reboot'){done=clickText(['reboot','restart']);}"
+            + "if(done){try{RawtaryBridge.onDirectDone(action);}catch(e){}}"
+            + "})()";
+        view.postDelayed(() -> view.evaluateJavascript(js, null), 3500);
+        view.postDelayed(() -> view.evaluateJavascript(js, null), 7000);
+    }
 
     private void importRouterRows(String rows) {
         if (rows == null) return;
