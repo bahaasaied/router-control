@@ -388,10 +388,20 @@ public class MainActivity extends AppCompatActivity {
                     else Toast.makeText(this, "الباسورد لازم 8 حروف على الأقل", Toast.LENGTH_SHORT).show();
                 }).setNegativeButton("إلغاء", null).show();
         }));
-        content.addView(outlinedButton("إخفاء الشبكة 🙈", v -> confirmThen(
+        LinearLayout hideRow = new LinearLayout(this);
+        hideRow.setOrientation(LinearLayout.HORIZONTAL);
+        hideRow.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
+        Button hideBtn = outlinedButton("إخفاء الشبكة 🙈", v -> confirmThen(
                 "إخفاء الشبكة؟",
                 "اسم الشبكة مش هيظهر في البحث، وهتوصل أجهزتك بإدخال الاسم والباسورد يدوياً.",
-                () -> directRouterAction("hide", "", "بنخفي الشبكة.", "WI-FI", "2.4 GHz"))));
+                () -> directRouterAction("hide", "", "بنخفي الشبكة.", "WI-FI", "2.4 GHz")));
+        hideBtn.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+        hideRow.addView(hideBtn);
+        Button unhideBtn = outlinedButton("إظهار الشبكة 👀", v ->
+                directRouterAction("unhide", "", "بنظهر الشبكة تاني.", "WI-FI", "2.4 GHz"));
+        unhideBtn.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+        hideRow.addView(unhideBtn);
+        content.addView(hideRow);
         LinearLayout securityCard = card(TEAL_LIGHT);
         securityCard.addView(text("🛡 فحص أمان سريع", 16, TEXT_DARK, true));
         securityCard.addView(text("• خلي وضع الأمان WPA2 (AES) مش WPA/TKIP القديم\n• باسورد واي فاي طويل ومختلف عن باسورد الأدمن\n• اقفل WPS لو مش بتستخدمه\n• راجع قائمة الأجهزة المتصلة من وقت للتاني",
@@ -1341,10 +1351,10 @@ public class MainActivity extends AppCompatActivity {
             + "if(el){el.value=value;fire(el);done=clickText(['apply settings','apply','save']);}}"
             + "else if(action=='wifipass'){var el=findInput(['psk','key','pass'],'password')||findInput(['psk','key'],'');"
             + "if(el){el.value=value;fire(el);done=clickText(['apply settings','apply','save']);}}"
-            + "else if(action=='hide'){var ds=docs();for(var d=0;d<ds.length&&!done;d++){var ins=ds[d].querySelectorAll('input[type=checkbox]');"
+            + "else if(action=='hide'||action=='unhide'){var ds=docs();for(var d=0;d<ds.length&&!done;d++){var ins=ds[d].querySelectorAll('input[type=checkbox]');"
             + "for(var i=0;i<ins.length;i++){var n=((ins[i].name||'')+' '+(ins[i].id||'')).toLowerCase();"
             + "var lab=ins[i].parentElement?ins[i].parentElement.innerText:'';"
-            + "if(n.indexOf('hide')>=0||lab.toLowerCase().indexOf('hide')>=0){ins[i].checked=true;fire(ins[i]);done=clickText(['apply settings','apply','save']);break;}}}}"
+            + "if(n.indexOf('hide')>=0||lab.toLowerCase().indexOf('hide')>=0){ins[i].checked=(action=='hide');fire(ins[i]);done=clickText(['apply settings','apply','save']);break;}}}}"
             + "else if(action=='addmac'){var el=findInput(['mac'],'text')||findInput(['mac'],'');"
             + "if(el){el.value=value;fire(el);done=clickText(['add']);setTimeout(function(){clickText(['apply settings','apply','save']);},1500);}}"
             + "else if(action=='whitelist_off'||action=='whitelist_on'){var ds=docs();"
