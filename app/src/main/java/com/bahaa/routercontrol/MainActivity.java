@@ -95,6 +95,7 @@ public class MainActivity extends AppCompatActivity {
     // Devices widgets
     private TextView devicesSubtitle, newDeviceBanner;
     private LinearLayout devicesList;
+    private LinearLayout macListBox;
     // Speed widgets
     private TextView bigDownload, downloadValue, pingValue, uploadValue, speedStatus;
     private Button startSpeedButton;
@@ -331,7 +332,7 @@ public class MainActivity extends AppCompatActivity {
         tilesRow1.addView(tile("▦", "الأجهزة", v -> { showScreen(devicesScreen, 1); scanDevices(); }));
         tilesRow1.addView(tile("◔", "اختبار السرعة", v -> showScreen(speedScreen, 0)));
         tilesRow2.addView(tile("≋", "قوة الإشارة", v -> showSignalStrength()));
-        tilesRow2.addView(tile("⏻", "إعادة التشغيل", v -> confirmThen(
+        tilesRow2.addView(tile("↻", "إعادة التشغيل", v -> confirmThen(
                 "إعادة تشغيل الراوتر؟",
                 "النت هيفصل عن كل الأجهزة حوالي دقيقتين لحد ما الراوتر يرجع يشتغل.",
                 () -> openRouterPage(
@@ -485,6 +486,8 @@ public class MainActivity extends AppCompatActivity {
                 if (i > 0) mac.append(":");
                 mac.append(hex.substring(i, i + 2));
             }
+            saveMacEntry(mac.toString(), null);
+            renderMacList();
             ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
             cm.setPrimaryClip(ClipData.newPlainText("mac", mac.toString()));
             openRouterPage(
@@ -494,7 +497,12 @@ public class MainActivity extends AppCompatActivity {
                 "WI-FI", "MAC Authentication");
         });
         macCard.addView(addMac);
+        macCard.addView(text("الأجهزة المسموح لها عندك", 15, TEXT_ON_DARK, true));
+        macListBox = new LinearLayout(this);
+        macListBox.setOrientation(LinearLayout.VERTICAL);
+        macCard.addView(macListBox);
         content.addView(macCard);
+        renderMacList();
 
         content.addView(tealButton("فحص الشبكة دلوقتي", v -> scanDevices()));
 
@@ -996,6 +1004,105 @@ public class MainActivity extends AppCompatActivity {
                 });
             }
         });
+    }
+
+
+    // ---------- قائمة الـ MAC المسموح لها (محفوظة في التطبيق) ----------
+    private java.util.List<String[]> macEntries() {
+        java.util.List<String[]> list = new ArrayList<>();
+        Set<String> set = getSharedPreferences("router_manager", MODE_PRIVATE)
+                .getStringSet("mac_entries", new HashSet<>());
+        for (String e : set) {
+            String[] parts = e.split("\\|", 2);
+            list.add(new String[]{parts[0], parts.length > 1 ? parts[1] : ""});
+        }
+        Collections.sort(list, (a, b) -> a[0].compareTo(b[0]));
+        return list;
+    }
+
+    private void saveMacEntry(String mac, String name) {
+        SharedPreferences prefs = getSharedPreferences("router_manager", MODE_PRIVATE);
+        Set<String> set = new HashSet<>(prefs.getStringSet("mac_entries", new HashSet<>()));
+        String existingName = "";
+        for (String e : new ArrayList<>(set)) {
+            if (e.startsWith(mac + "|")) {
+                existingName = e.substring(mac.length() + 1);
+                set.remove(e);
+            }
+        }
+        set.add(mac + "|" + (name != null ? name : existingName));
+        prefs.edit().putStringSet("mac_entries", set).apply();
+    }
+
+    private void removeMacEntry(String mac) {
+        SharedPreferences prefs = getSharedPreferences("router_manager", MODE_PRIVATE);
+        Set<String> set = new HashSet<>(prefs.getStringSet("mac_entries", new HashSet<>()));
+        set.removeIf(e -> e.startsWith(mac + "|"));
+        prefs.edit().putStringSet("mac_entries", set).apply();
+    }
+
+    private void renderMacList() {
+        if (macListBox == null) return;
+        macListBox.removeAllViews();
+        java.util.List<String[]> entries = macEntries();
+        if (entries.isEmpty()) {
+            macListBox.addView(text("لسه مفيش أجهزة محفوظة هنا. كل جهاز تضيفه من الخانة اللي فوق هيظهر في القائمة دي، والأجهزة اللي ضفتها قبل كده من صفحة الراوتر ضيفها هنا مرة واحدة عشان تظهر وتسميها.", 13, TEXT_ON_DARK_MUTED, false));
+            return;
+        }
+        for (String[] entry : entries) {
+            final String mac = entry[0];
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setBackground(rounded(NAVY, 14));
+            row.setPadding(dp(12), dp(10), dp(12), dp(10));
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
+            rlp.setMargins(0, dp(6), 0, 0);
+            row.setLayoutParams(rlp);
+            LinearLayout texts = new LinearLayout(this);
+            texts.setOrientation(LinearLayout.VERTICAL);
+            texts.addView(text(entry[1].isEmpty() ? "جهاز بدون اسم" : entry[1], 15, TEXT_ON_DARK, true));
+            texts.addView(text(mac, 12, TEXT_ON_DARK_MUTED, false));
+            row.addView(texts, new LinearLayout.LayoutParams(0, -2, 1));
+            Button rename = new Button(this);
+            rename.setText("تسمية");
+            rename.setTextColor(TEXT_ON_DARK);
+            rename.setAllCaps(false);
+            rename.setBackground(outlined(0xFF2A4A63, NAVY, 12));
+            rename.setOnClickListener(v -> {
+                EditText input = new EditText(this);
+                input.setHint("اسم الجهاز، زي: موبايل أحمد");
+                input.setText(entry[1]);
+                new AlertDialog.Builder(this)
+                    .setTitle("تسمية الجهاز")
+                    .setView(input)
+                    .setPositiveButton("حفظ", (d, w) -> {
+                        saveMacEntry(mac, input.getText().toString().trim());
+                        renderMacList();
+                    })
+                    .setNegativeButton("إلغاء", null)
+                    .show();
+            });
+            row.addView(rename);
+            Button delete = new Button(this);
+            delete.setText("حذف");
+            delete.setTextColor(RED);
+            delete.setAllCaps(false);
+            delete.setBackground(outlined(RED, NAVY, 12));
+            delete.setOnClickListener(v -> confirmThen(
+                "حذف الجهاز ده؟",
+                "هنشيله من قائمة التطبيق، وهنوصلك لصفحة الراوتر تشيله من قائمة المسموح لهم هناك كمان، فالجهاز مش هيعرف يدخل الشبكة تاني. ما تحذفش موبايلك انت.",
+                () -> {
+                    removeMacEntry(mac);
+                    renderMacList();
+                    openRouterPage(
+                        "حذف الجهاز " + mac + ": هنوصلك لصفحة WI-FI > MAC Authentication. "
+                        + "في جدول Existing MAC filtering علّم على خانة Remove جنب الـ MAC ده واضغط Remove Selected، وبعدين Apply settings بنفسك.",
+                        "WI-FI", "MAC Authentication");
+                }));
+            row.addView(delete);
+            macListBox.addView(row);
+        }
     }
 
     // ---------- التحديث التلقائي من GitHub Releases ----------
