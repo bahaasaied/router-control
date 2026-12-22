@@ -1,0 +1,19 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- antennas -->
+    <path android:pathData="M38,52 L28,26" android:strokeColor="#FFFFFF"
+        android:strokeWidth="5" android:strokeLineCap="round"/>
+    <path android:pathData="M70,52 L80,26" android:strokeColor="#FFFFFF"
+        android:strokeWidth="5" android:strokeLineCap="round"/>
+    <path android:pathData="M28,26 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" android:fillColor="#FFFFFF"/>
+    <path android:pathData="M80,26 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" android:fillColor="#FFFFFF"/>
+    <!-- router body -->
+    <path android:pathData="M24,58 h60 a6,6 0 0,1 6,6 v14 a6,6 0 0,1 -6,6 h-60 a6,6 0 0,1 -6,-6 v-14 a6,6 0 0,1 6,-6 z"
+        android:fillColor="#FFFFFF"/>
+    <!-- indicator lights -->
+    <path android:pathData="M32,71 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0" android:fillColor="#2E8B74"/>
+    <path android:pathData="M46,71 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0" android:fillColor="#2E8B74"/>
+    <path android:pathData="M60,71 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0" android:fillColor="#2E8B74"/>
+    <path android:pathData="M74,68 h10 v6 h-10 z" android:fillColor="#0E2233"/>
+</vector>
