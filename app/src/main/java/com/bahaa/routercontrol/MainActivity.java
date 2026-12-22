@@ -27,6 +27,7 @@ import android.view.View;
 import android.webkit.SslErrorHandler;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.EditText;
@@ -103,6 +104,7 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout macListBox;
     private final Set<String> newDeviceIps = new HashSet<>();
     private TextView connectedNowTitle;
+    private boolean importMode = false;
     // Speed widgets
     private TextView bigDownload, downloadValue, pingValue, uploadValue, speedStatus;
     private Button startSpeedButton;
@@ -557,6 +559,13 @@ public class MainActivity extends AppCompatActivity {
         renderMacList();
 
         content.addView(tealButton("فحص الشبكة دلوقتي", v -> scanDevices()));
+        content.addView(outlinedButton("استيراد أسماء الأجهزة من الراوتر ⬇", v -> {
+            importMode = true;
+            openRouterPage(
+                "استيراد الأسماء: سجل دخول لصفحة الراوتر، وهنوصلك لصفحة STATUS > Active clients اللي فيها أسماء موديلات الأجهزة. "
+                + "استنى الصفحة تحمل، والتطبيق هيقرأ الأسماء والـ MAC لوحده ويحفظها، وبعدين اقفل الصفحة واعمل فحص تاني.",
+                "STATUS", "Active clients");
+        }));
 
         connectedNowTitle = text("الأجهزة المتصلة دلوقتي", 17, TEXT_ON_DARK, true);
         connectedNowTitle.setPadding(dp(20), dp(14), dp(20), dp(2));
@@ -835,9 +844,19 @@ public class MainActivity extends AppCompatActivity {
         WebSettings s = webView.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
+        webView.addJavascriptInterface(new Object() {
+            @JavascriptInterface public void onRouterText(String bodyText) {
+                importRouterDevices(bodyText);
+            }
+        }, "RawtaryBridge");
         webView.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView view, String url) {
                 runPendingClicks();
+                if (importMode) {
+                    view.postDelayed(() -> view.evaluateJavascript(
+                        "(function(){try{RawtaryBridge.onRouterText(document.body.innerText);}catch(e){}})()",
+                        null), 2500);
+                }
             }
             @Override public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
                 // Innbox G83 uses a self-signed certificate on https://192.168.1.1
@@ -1135,6 +1154,45 @@ public class MainActivity extends AppCompatActivity {
                 .setConstraints(c).build();
         WorkManager.getInstance(this).enqueueUniquePeriodicWork("auto_speed",
                 ExistingPeriodicWorkPolicy.UPDATE, req);
+    }
+
+
+    private void importRouterDevices(String bodyText) {
+        if (bodyText == null) return;
+        java.util.regex.Pattern ipPat = java.util.regex.Pattern.compile("\\d+\\.\\d+\\.\\d+\\.\\d+");
+        java.util.regex.Pattern macPat = java.util.regex.Pattern.compile("([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}");
+        SharedPreferences prefs = getSharedPreferences("router_manager", MODE_PRIVATE);
+        int imported = 0;
+        for (String line : bodyText.split("\n")) {
+            java.util.regex.Matcher im = ipPat.matcher(line);
+            java.util.regex.Matcher mm = macPat.matcher(line);
+            if (!im.find() || !mm.find()) continue;
+            String ip = im.group();
+            String mac = mm.group().replace("-", ":").toUpperCase(Locale.US);
+            String rest = line.replace(ip, " ").replace(mm.group(), " ")
+                    .replaceAll("(?i)active|client|wlan|eth|host|name|mac|address|ip", " ")
+                    .replaceAll("[|\\t]+", " ").trim();
+            String[] tokens = rest.split("\\s+");
+            String host = null;
+            for (String tok : tokens) {
+                if (tok.length() >= 3 && tok.matches(".*[A-Za-z].*")
+                        && !tok.matches("(?i)-?\\d+dBm") && !tok.contains(":")) { host = tok; break; }
+            }
+            if (host != null) {
+                prefs.edit().putString("name_" + mac, host)
+                        .putString("name_" + ip, host).apply();
+                saveMacEntry(mac, host);
+                imported++;
+            }
+        }
+        final int count = imported;
+        if (count > 0) {
+            importMode = false;
+            runOnUiThread(() -> {
+                Toast.makeText(this, "تم استيراد " + count + " جهاز بأسمائهم من الراوتر ✓ اقفل الصفحة واعمل فحص", Toast.LENGTH_LONG).show();
+                renderMacList();
+            });
+        }
     }
 
     // ---------- قائمة الـ MAC المسموح لها (محفوظة في التطبيق) ----------
