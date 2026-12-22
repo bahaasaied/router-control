@@ -75,11 +75,11 @@ public class MainActivity extends AppCompatActivity {
     private static final int NAVY = 0xFF0E2233;
     private static final int NAVY_CARD = 0xFF16334A;
     private static final int TEAL = 0xFF2E8B74;
-    private static final int TEAL_LIGHT = 0xFFE3F0EB;
-    private static final int BG = 0xFFF4F7F6;
-    private static final int CARD_BG = 0xFFFFFFFF;
-    private static final int TEXT_DARK = 0xFF16303F;
-    private static final int TEXT_MUTED = 0xFF6B7C86;
+    private static final int TEAL_LIGHT = 0xFF14382F;
+    private static final int BG = 0xFF0E2233;
+    private static final int CARD_BG = 0xFF16334A;
+    private static final int TEXT_DARK = 0xFFFFFFFF;
+    private static final int TEXT_MUTED = 0xFFB9CBD6;
     private static final int TEXT_ON_DARK = 0xFFFFFFFF;
     private static final int TEXT_ON_DARK_MUTED = 0xFFB9CBD6;
     private static final int RED = 0xFFD9534F;
@@ -203,7 +203,7 @@ public class MainActivity extends AppCompatActivity {
     private Button outlinedButton(String label, View.OnClickListener listener) {
         Button b = tealButton(label, listener);
         b.setTextColor(TEXT_DARK);
-        b.setBackground(outlined(0xFFC9D6DD, CARD_BG, 16));
+        b.setBackground(outlined(0xFF2A4A63, CARD_BG, 16));
         return b;
     }
 
@@ -680,7 +680,7 @@ public class MainActivity extends AppCompatActivity {
         gatewayInput.setHint("192.168.1.1");
         gatewayInput.setText(gatewayIp);
         gatewayInput.setTextColor(TEXT_DARK);
-        gatewayInput.setBackground(outlined(0xFFC9D6DD, BG, 12));
+        gatewayInput.setBackground(outlined(0xFF2A4A63, BG, 12));
         gatewayInput.setPadding(dp(14), dp(12), dp(14), dp(12));
         LinearLayout.LayoutParams inputLp = new LinearLayout.LayoutParams(-1, -2);
         inputLp.setMargins(0, dp(10), 0, dp(4));
@@ -707,18 +707,6 @@ public class MainActivity extends AppCompatActivity {
         content.addView(outlinedButton("فتح صفحة الراوتر", v -> openRouterPage(passwordSteps())));
         content.addView(tealButton("فحص التحديثات ⬇", v -> checkForUpdate(true)));
         content.addView(text("إصدار التطبيق: " + appVersion(), 13, TEXT_MUTED, false));
-
-        LinearLayout themeCard = card(CARD_BG);
-        themeCard.addView(text("المظهر", 16, TEXT_DARK, true));
-        themeCard.addView(text("شاشة الأجهزة بالوضع الليلي الكحلي، وباقي الشاشات بالوضع الفاتح، زي التصميم بالظبط.",
-                14, TEXT_MUTED, false));
-        content.addView(themeCard);
-
-        LinearLayout info = card(TEAL_LIGHT);
-        info.addView(text("راوترك: Innbox G83 (WE فايبر)", 16, TEXT_DARK, true));
-        info.addView(text("صفحة الإدارة على https://192.168.1.1، وبيانات الدخول بتتكتب هناك على موبايلك بس ومش بتتخزن في التطبيق ولا بتتبعت لأي حد.",
-                14, TEXT_DARK, false));
-        content.addView(info);
 
         return screenScroll(content);
     }
