@@ -1,0 +1,924 @@
+package com.bahaa.routercontrol;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.DhcpInfo;
+import android.net.http.SslError;
+import android.net.wifi.WifiInfo;
+import android.net.wifi.WifiManager;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.webkit.SslErrorHandler;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatActivity;
+import java.io.BufferedReader;
+import java.io.FileReader;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.InetAddress;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * Router Manager — Arabic RTL, Material 3 style UI (programmatic views).
+ * Screens: الرئيسية / الأجهزة / اختبار السرعة / الإعدادات / حسابي + bottom navigation.
+ * Real functionality: gateway detection, LAN ping-sweep scan + ARP table,
+ * Cloudflare speed test, Wi-Fi signal (RSSI), router admin WebView
+ * (https://192.168.1.1, self-signed SSL accepted only for 192.168.1.1).
+ * Actions the app cannot truly perform yet (حظر جهاز، تغيير اسم الشبكة،
+ * تغيير الباسورد، إعادة التشغيل) open the router admin page with guided
+ * Innbox G83 steps instead of faking success.
+ */
+public class MainActivity extends AppCompatActivity {
+
+    // Palette from the design Bahaa sent
+    private static final int NAVY = 0xFF0E2233;
+    private static final int NAVY_CARD = 0xFF16334A;
+    private static final int TEAL = 0xFF2E8B74;
+    private static final int TEAL_LIGHT = 0xFFE3F0EB;
+    private static final int BG = 0xFFF4F7F6;
+    private static final int CARD_BG = 0xFFFFFFFF;
+    private static final int TEXT_DARK = 0xFF16303F;
+    private static final int TEXT_MUTED = 0xFF6B7C86;
+    private static final int TEXT_ON_DARK = 0xFFFFFFFF;
+    private static final int TEXT_ON_DARK_MUTED = 0xFFB9CBD6;
+    private static final int RED = 0xFFD9534F;
+
+    private final ExecutorService pool = Executors.newFixedThreadPool(32);
+
+    // Screens
+    private LinearLayout homeScreen, devicesScreen, speedScreen, settingsScreen, accountScreen;
+    private final List<TextView> navItems = new ArrayList<>();
+
+    // Home widgets
+    private TextView homeWifiName, homeDeviceCount, homeRouterIp, homeSpeedSummary, homeSignal;
+    // Devices widgets
+    private TextView devicesSubtitle, newDeviceBanner;
+    private LinearLayout devicesList;
+    // Speed widgets
+    private TextView bigDownload, downloadValue, pingValue, uploadValue, speedStatus;
+    private Button startSpeedButton;
+    // Settings widgets
+    private EditText gatewayInput;
+    // Router admin overlay
+    private LinearLayout routerOverlay;
+    private TextView routerSteps;
+    private WebView webView;
+
+    private String gatewayIp = "192.168.1.1";
+    private String[] pendingClicks = new String[0];
+    private TextView speedHistory;
+
+    @Override protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        gatewayIp = detectGateway();
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        root.setBackgroundColor(BG);
+
+        FrameLayout screens = new FrameLayout(this);
+        homeScreen = buildHomeScreen();
+        devicesScreen = buildDevicesScreen();
+        speedScreen = buildSpeedScreen();
+        settingsScreen = buildSettingsScreen();
+        accountScreen = buildAccountScreen();
+        screens.addView(homeScreen);
+        screens.addView(devicesScreen);
+        screens.addView(speedScreen);
+        screens.addView(settingsScreen);
+        screens.addView(accountScreen);
+        root.addView(screens, new LinearLayout.LayoutParams(-1, 0, 1));
+        root.addView(buildBottomNav());
+
+        FrameLayout frame = new FrameLayout(this);
+        frame.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        frame.addView(root);
+        routerOverlay = buildRouterOverlay();
+        routerOverlay.setVisibility(View.GONE);
+        frame.addView(routerOverlay);
+
+        setContentView(frame);
+        showScreen(homeScreen, 0);
+        refreshHomeStatus();
+    }
+
+    // ---------- small view helpers ----------
+
+    private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }
+
+    private GradientDrawable rounded(int color, int radiusDp) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(dp(radiusDp));
+        return d;
+    }
+
+    private GradientDrawable outlined(int strokeColor, int fillColor, int radiusDp) {
+        GradientDrawable d = rounded(fillColor, radiusDp);
+        d.setStroke(dp(1), strokeColor);
+        return d;
+    }
+
+    private TextView text(String s, int sizeSp, int color, boolean bold) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(sizeSp);
+        t.setTextColor(color);
+        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        return t;
+    }
+
+    private LinearLayout card(int bgColor) {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setBackground(rounded(bgColor, 20));
+        c.setPadding(dp(18), dp(16), dp(18), dp(16));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(dp(16), dp(8), dp(16), dp(8));
+        c.setLayoutParams(lp);
+        return c;
+    }
+
+    private Button tealButton(String label, View.OnClickListener listener) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setTextColor(Color.WHITE);
+        b.setTextSize(16);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setBackground(rounded(TEAL, 16));
+        b.setAllCaps(false);
+        b.setPadding(dp(16), dp(14), dp(16), dp(14));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(dp(16), dp(8), dp(16), dp(8));
+        b.setLayoutParams(lp);
+        b.setOnClickListener(listener);
+        return b;
+    }
+
+    private Button outlinedButton(String label, View.OnClickListener listener) {
+        Button b = tealButton(label, listener);
+        b.setTextColor(TEXT_DARK);
+        b.setBackground(outlined(0xFFC9D6DD, CARD_BG, 16));
+        return b;
+    }
+
+    private LinearLayout screenScroll(LinearLayout content) {
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(0, dp(12), 0, dp(20));
+        scroll.addView(content);
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        wrap.addView(scroll, new LinearLayout.LayoutParams(-1, -1));
+        return wrap;
+    }
+
+    private void addTitle(LinearLayout content, String title, String subtitle, int titleColor, int subtitleColor) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(8), dp(20), dp(4));
+        box.addView(text(title, 24, titleColor, true));
+        if (subtitle != null) box.addView(text(subtitle, 14, subtitleColor, false));
+        content.addView(box);
+    }
+
+    // ---------- bottom navigation ----------
+
+    private LinearLayout buildBottomNav() {
+        LinearLayout nav = new LinearLayout(this);
+        nav.setOrientation(LinearLayout.HORIZONTAL);
+        nav.setBackgroundColor(CARD_BG);
+        nav.setPadding(dp(8), dp(6), dp(8), dp(6));
+        String[] labels = {"⌂\nالرئيسية", "▦\nالأجهزة", "⚙\nالإعدادات", "◉\nحسابي"};
+        for (int i = 0; i < labels.length; i++) {
+            final int index = i;
+            TextView item = text(labels[i], 13, TEXT_MUTED, true);
+            item.setGravity(Gravity.CENTER);
+            item.setPadding(dp(4), dp(8), dp(4), dp(8));
+            item.setOnClickListener(v -> {
+                if (index == 0) { showScreen(homeScreen, 0); refreshHomeStatus(); }
+                else if (index == 1) showScreen(devicesScreen, 1);
+                else if (index == 2) showScreen(settingsScreen, 2);
+                else showScreen(accountScreen, 3);
+            });
+            navItems.add(item);
+            nav.addView(item, new LinearLayout.LayoutParams(0, -2, 1));
+        }
+        return nav;
+    }
+
+    private void showScreen(LinearLayout screen, int navIndex) {
+        homeScreen.setVisibility(screen == homeScreen ? View.VISIBLE : View.GONE);
+        devicesScreen.setVisibility(screen == devicesScreen ? View.VISIBLE : View.GONE);
+        speedScreen.setVisibility(screen == speedScreen ? View.VISIBLE : View.GONE);
+        settingsScreen.setVisibility(screen == settingsScreen ? View.VISIBLE : View.GONE);
+        accountScreen.setVisibility(screen == accountScreen ? View.VISIBLE : View.GONE);
+        for (int i = 0; i < navItems.size(); i++) {
+            navItems.get(i).setTextColor(i == navIndex ? TEAL : TEXT_MUTED);
+            navItems.get(i).setBackground(i == navIndex ? rounded(TEAL_LIGHT, 14) : null);
+        }
+    }
+
+    // ---------- الرئيسية ----------
+
+    private LinearLayout buildHomeScreen() {
+        LinearLayout content = new LinearLayout(this);
+        addTitle(content, "الراوتر", "إدارة الشبكة المنزلية", TEXT_DARK, TEXT_MUTED);
+
+        // Connected status card (navy)
+        LinearLayout status = card(NAVY);
+        LinearLayout statusRow = new LinearLayout(this);
+        statusRow.setOrientation(LinearLayout.HORIZONTAL);
+        statusRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView connected = text("● متصل", 20, TEXT_ON_DARK, true);
+        TextView connectedEn = text("Connected", 13, TEXT_ON_DARK_MUTED, false);
+        LinearLayout statusTexts = new LinearLayout(this);
+        statusTexts.setOrientation(LinearLayout.VERTICAL);
+        statusTexts.addView(connected);
+        statusTexts.addView(connectedEn);
+        statusRow.addView(statusTexts, new LinearLayout.LayoutParams(0, -2, 1));
+        statusRow.addView(text("📶", 30, TEXT_ON_DARK, false));
+        status.addView(statusRow);
+
+        homeWifiName = text("شبكة الواي فاي الحالية", 17, TEXT_ON_DARK, true);
+        homeWifiName.setPadding(0, dp(12), 0, 0);
+        status.addView(homeWifiName);
+        homeDeviceCount = text("الأجهزة المتصلة: — (اعمل فحص من شاشة الأجهزة)", 14, TEXT_ON_DARK_MUTED, false);
+        status.addView(homeDeviceCount);
+        homeSignal = text("قوة الإشارة: —", 14, TEXT_ON_DARK_MUTED, false);
+        status.addView(homeSignal);
+        content.addView(status);
+
+        // IP + speed summary card
+        LinearLayout info = card(CARD_BG);
+        LinearLayout infoRow = new LinearLayout(this);
+        infoRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout ipBox = new LinearLayout(this);
+        ipBox.setOrientation(LinearLayout.VERTICAL);
+        ipBox.addView(text("عنوان IP الراوتر", 13, TEXT_MUTED, false));
+        homeRouterIp = text(gatewayIp, 19, TEXT_DARK, true);
+        ipBox.addView(homeRouterIp);
+        LinearLayout speedBox = new LinearLayout(this);
+        speedBox.setOrientation(LinearLayout.VERTICAL);
+        speedBox.addView(text("سرعة الاتصال", 13, TEXT_MUTED, false));
+        homeSpeedSummary = text("— Mbps", 19, TEAL, true);
+        speedBox.addView(homeSpeedSummary);
+        infoRow.addView(ipBox, new LinearLayout.LayoutParams(0, -2, 1));
+        infoRow.addView(speedBox, new LinearLayout.LayoutParams(0, -2, 1));
+        info.addView(infoRow);
+        content.addView(info);
+
+        // 4 action tiles
+        LinearLayout tiles = new LinearLayout(this);
+        tiles.setOrientation(LinearLayout.HORIZONTAL);
+        tiles.setPadding(dp(12), dp(4), dp(12), dp(4));
+        tiles.addView(tile("▦", "الأجهزة", v -> { showScreen(devicesScreen, 1); scanDevices(); }));
+        tiles.addView(tile("◔", "اختبار السرعة", v -> showScreen(speedScreen, 0)));
+        tiles.addView(tile("≋", "قوة الإشارة", v -> showSignalStrength()));
+        tiles.addView(tile("⏻", "إعادة التشغيل", v -> confirmThen(
+                "إعادة تشغيل الراوتر؟",
+                "النت هيفصل عن كل الأجهزة حوالي دقيقتين لحد ما الراوتر يرجع يشتغل.",
+                () -> openRouterPage(
+                    "إعادة التشغيل: هنوصلك لصفحة SYSTEM > Reboot/Restore. سجل دخول لو طلب، وبعدين اضغط زرار Reboot بنفسك للتأكيد، واستنى دقيقتين لحد ما الشبكة ترجع.",
+                    "SYSTEM", "Reboot/Restore"))));
+        content.addView(tiles);
+
+        content.addView(tealButton("تغيير اسم الشبكة ✎", v -> openRouterPage(
+                "تغيير اسم الشبكة: هنوصلك لصفحة WI-FI > 2.4 GHz. غير خانة Wi-Fi 2.4 GHz network name (SSID) واضغط Apply settings بنفسك. الأجهزة هتحتاج تتصل بالاسم الجديد. لو شبكة 5 GHz شغالة عندك، غير اسمها من WI-FI > 5 GHz كمان.",
+                "WI-FI", "2.4 GHz")));
+        content.addView(outlinedButton("تغيير الباسورد 🔒", v -> confirmThen(
+                "تغيير باسورد الواي فاي؟",
+                "أول ما تغير الباسورد، كل الأجهزة هتفصل ولازم توصلها بالباسورد الجديد.",
+                () -> openRouterPage(passwordSteps(), "WI-FI", "2.4 GHz"))));
+        content.addView(outlinedButton("إخفاء الشبكة 🙈", v -> openRouterPage(
+                "إخفاء الشبكة: هنوصلك لصفحة WI-FI > 2.4 GHz. علّم على خانة Hide Wi-Fi network واضغط Apply settings بنفسك. بعدها اسم الشبكة مش هيظهر في البحث، وهتوصل أجهزتك بإدخال الاسم والباسورد يدوياً. ملحوظة: الإخفاء مش حماية حقيقية لوحده، الباسورد القوي هو الأساس.",
+                "WI-FI", "2.4 GHz")));
+        LinearLayout securityCard = card(TEAL_LIGHT);
+        securityCard.addView(text("🛡 فحص أمان سريع", 16, TEXT_DARK, true));
+        securityCard.addView(text("• خلي وضع الأمان WPA2 (AES) مش WPA/TKIP القديم\n• باسورد واي فاي طويل ومختلف عن باسورد الأدمن\n• اقفل WPS لو مش بتستخدمه\n• راجع قائمة الأجهزة المتصلة من وقت للتاني",
+                14, TEXT_DARK, false));
+        content.addView(securityCard);
+        content.addView(text("لازم تكون متصل بواي فاي البيت عشان فحص الأجهزة وفتح صفحة الراوتر يشتغلوا.",
+                13, TEXT_MUTED, false));
+        ((TextView) content.getChildAt(content.getChildCount() - 1)).setPadding(dp(20), dp(8), dp(20), 0);
+
+        return screenScroll(content);
+    }
+
+    private LinearLayout tile(String icon, String label, View.OnClickListener listener) {
+        LinearLayout t = new LinearLayout(this);
+        t.setOrientation(LinearLayout.VERTICAL);
+        t.setGravity(Gravity.CENTER);
+        t.setBackground(rounded(CARD_BG, 18));
+        t.setPadding(dp(4), dp(14), dp(4), dp(14));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
+        lp.setMargins(dp(4), dp(4), dp(4), dp(4));
+        t.setLayoutParams(lp);
+        TextView iconView = text(icon, 24, TEAL, true);
+        iconView.setGravity(Gravity.CENTER);
+        TextView labelView = text(label, 13, TEXT_DARK, true);
+        labelView.setGravity(Gravity.CENTER);
+        t.addView(iconView);
+        t.addView(labelView);
+        t.setOnClickListener(listener);
+        return t;
+    }
+
+    private void refreshHomeStatus() {
+        homeRouterIp.setText(getGateway());
+        String ssid = currentSsid();
+        homeWifiName.setText(ssid != null ? ssid : "شبكة الواي فاي الحالية");
+        int rssi = currentRssi();
+        homeSignal.setText(rssi != Integer.MIN_VALUE
+                ? "قوة الإشارة: " + rssi + " dBm (" + signalLabel(rssi) + ")"
+                : "قوة الإشارة: —");
+    }
+
+    private String currentSsid() {
+        try {
+            WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            WifiInfo info = wm.getConnectionInfo();
+            String ssid = info.getSSID();
+            if (ssid != null && !ssid.equals("<unknown ssid>") && !ssid.equals("0x")) {
+                return ssid.replace("\"", "");
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    private int currentRssi() {
+        try {
+            WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            int rssi = wm.getConnectionInfo().getRssi();
+            if (rssi != 0 && rssi != -127) return rssi;
+        } catch (Exception ignored) {}
+        return Integer.MIN_VALUE;
+    }
+
+    private String signalLabel(int rssi) {
+        if (rssi >= -50) return "ممتازة";
+        if (rssi >= -60) return "قوية";
+        if (rssi >= -70) return "متوسطة";
+        return "ضعيفة";
+    }
+
+    private void showSignalStrength() {
+        int rssi = currentRssi();
+        refreshHomeStatus();
+        String msg = rssi != Integer.MIN_VALUE
+                ? "قوة إشارة الواي فاي دلوقتي: " + rssi + " dBm (" + signalLabel(rssi) + ")"
+                : "مش قادر أقرأ قوة الإشارة، اتأكد إنك متصل بواي فاي البيت.";
+        Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+    }
+
+    // ---------- الأجهزة (dark) ----------
+
+    private LinearLayout buildDevicesScreen() {
+        LinearLayout content = new LinearLayout(this);
+        content.setBackgroundColor(NAVY);
+        addTitle(content, "الأجهزة المتصلة", null, TEXT_ON_DARK, TEXT_ON_DARK_MUTED);
+        devicesSubtitle = text("لسه ما عملناش فحص للشبكة", 14, TEXT_ON_DARK_MUTED, false);
+        devicesSubtitle.setPadding(dp(20), 0, dp(20), dp(4));
+        content.addView(devicesSubtitle);
+
+        // New-device alert banner area
+        LinearLayout banner = card(NAVY_CARD);
+        TextView bannerTitle = text("🔔 تنبيه الأجهزة الجديدة", 16, TEXT_ON_DARK, true);
+        newDeviceBanner = text("بعد أول فحص هنحفظ أجهزتك المعروفة، ولو جهاز جديد دخل الشبكة هيظهر التنبيه هنا.",
+                14, TEXT_ON_DARK_MUTED, false);
+        banner.addView(bannerTitle);
+        banner.addView(newDeviceBanner);
+        content.addView(banner);
+
+        content.addView(tealButton("فحص الشبكة دلوقتي", v -> scanDevices()));
+
+        devicesList = new LinearLayout(this);
+        devicesList.setOrientation(LinearLayout.VERTICAL);
+        content.addView(devicesList);
+
+        TextView note = text("ملحوظة: بعض الأجهزة (خصوصاً الموبايلات) ممكن ما تردش على الفحص، والقائمة الأدق دايماً هي صفحة الراوتر نفسها (Connected Devices / DHCP Client List).",
+                13, TEXT_ON_DARK_MUTED, false);
+        note.setPadding(dp(20), dp(10), dp(20), 0);
+        content.addView(note);
+
+        LinearLayout screen = screenScroll(content);
+        screen.setBackgroundColor(NAVY);
+        return screen;
+    }
+
+    private void renderDevices(List<String> ips, Map<String, String> names, Map<String, String> macs) {
+        devicesList.removeAllViews();
+        for (String ip : ips) {
+            LinearLayout row = card(NAVY_CARD);
+            LinearLayout line = new LinearLayout(this);
+            line.setOrientation(LinearLayout.HORIZONTAL);
+            line.setGravity(Gravity.CENTER_VERTICAL);
+
+            LinearLayout texts = new LinearLayout(this);
+            texts.setOrientation(LinearLayout.VERTICAL);
+            String macForName = macs.get(ip);
+            String customName = getSharedPreferences("router_manager", MODE_PRIVATE)
+                    .getString("name_" + (macForName != null ? macForName : ip), null);
+            String name = names.get(ip);
+            texts.addView(text(customName != null ? customName : (name != null ? name : "جهاز"), 16, TEXT_ON_DARK, true));
+            texts.addView(text(ip, 14, TEXT_ON_DARK_MUTED, false));
+            String mac = macs.get(ip);
+            if (mac != null) texts.addView(text(mac, 12, TEXT_ON_DARK_MUTED, false));
+            line.addView(texts, new LinearLayout.LayoutParams(0, -2, 1));
+
+            Button block = new Button(this);
+            block.setText("حظر");
+            block.setTextColor(RED);
+            block.setAllCaps(false);
+            block.setBackground(outlined(RED, NAVY_CARD, 12));
+            block.setPadding(dp(18), dp(6), dp(18), dp(6));
+            final String deviceIp = ip;
+            final String deviceMac = mac;
+            block.setOnClickListener(v -> confirmThen(
+                    "حظر الجهاز ده؟",
+                    "راوترك شغال بوضع السماح (Only allow)، فالحظر معناه شيل الـ MAC بتاع الجهاز من قائمة المسموح لهم في صفحة MAC Authentication. الجهاز هيفصل ومش هيعرف يدخل تاني.",
+                    () -> openRouterPage(
+                        "حظر الجهاز " + deviceIp + (deviceMac != null ? " (" + deviceMac + ")" : "")
+                        + ": هنوصلك لصفحة WI-FI > MAC Authentication. في جدول Existing MAC filtering علّم على خانة Remove جنب الـ MAC بتاع الجهاز واضغط Remove Selected بنفسك. "
+                        + "خد بالك: ما تشيلش الـ MAC بتاع موبايلك انت عشان ما تقفلش على نفسك.",
+                        "WI-FI", "MAC Authentication")));
+            line.addView(block);
+            Button rename = new Button(this);
+            rename.setText("تسمية");
+            rename.setTextColor(TEXT_ON_DARK);
+            rename.setAllCaps(false);
+            rename.setBackground(outlined(TEAL, NAVY_CARD, 12));
+            rename.setPadding(dp(14), dp(6), dp(14), dp(6));
+            final String nameKey = "name_" + (mac != null ? mac : ip);
+            rename.setOnClickListener(v -> {
+                EditText input = new EditText(this);
+                input.setHint("مثال: موبايل بهاء");
+                new AlertDialog.Builder(this)
+                        .setTitle("تسمية الجهاز " + deviceIp)
+                        .setView(input)
+                        .setPositiveButton("حفظ", (d, w) -> {
+                            String value = input.getText().toString().trim();
+                            if (!value.isEmpty()) {
+                                getSharedPreferences("router_manager", MODE_PRIVATE)
+                                        .edit().putString(nameKey, value).apply();
+                                Toast.makeText(this, "اتحفظ الاسم، هيظهر في الفحص الجاي", Toast.LENGTH_SHORT).show();
+                            }
+                        })
+                        .setNegativeButton("إلغاء", null)
+                        .show();
+            });
+            line.addView(rename);
+            row.addView(line);
+            devicesList.addView(row);
+        }
+    }
+
+    // ---------- اختبار السرعة ----------
+
+    private LinearLayout buildSpeedScreen() {
+        LinearLayout content = new LinearLayout(this);
+        addTitle(content, "اختبار السرعة", "قياس التنزيل والرفع والبينغ", TEXT_DARK, TEXT_MUTED);
+
+        LinearLayout big = card(CARD_BG);
+        TextView bigLabel = text("سرعة التنزيل", 15, TEXT_MUTED, false);
+        bigLabel.setGravity(Gravity.CENTER);
+        bigDownload = text("—", 56, NAVY, true);
+        bigDownload.setGravity(Gravity.CENTER);
+        TextView unit = text("Mbps", 16, TEAL, true);
+        unit.setGravity(Gravity.CENTER);
+        big.addView(bigLabel);
+        big.addView(bigDownload);
+        big.addView(unit);
+        content.addView(big);
+
+        LinearLayout cards = new LinearLayout(this);
+        cards.setOrientation(LinearLayout.HORIZONTAL);
+        cards.setPadding(dp(12), dp(4), dp(12), dp(4));
+        downloadValue = text("—", 17, TEXT_DARK, true);
+        pingValue = text("—", 17, TEXT_DARK, true);
+        uploadValue = text("—", 17, TEXT_DARK, true);
+        cards.addView(speedCard("↓ التنزيل", downloadValue));
+        cards.addView(speedCard("∿ البينغ", pingValue));
+        cards.addView(speedCard("↑ الرفع", uploadValue));
+        content.addView(cards);
+
+        startSpeedButton = tealButton("ابدأ الاختبار ▶", v -> speedTest());
+        content.addView(startSpeedButton);
+        speedStatus = text("القياس بياخد حوالي 15 ثانية وبيستهلك حوالي 12 ميجا من الباقة لو انت على بيانات الموبايل.",
+                13, TEXT_MUTED, false);
+        speedStatus.setPadding(dp(20), dp(6), dp(20), 0);
+        content.addView(speedStatus);
+        speedHistory = text(loadSpeedHistory(), 13, TEXT_MUTED, false);
+        speedHistory.setPadding(dp(20), dp(10), dp(20), 0);
+        content.addView(speedHistory);
+        content.addView(outlinedButton("نسخة احتياطية من إعدادات الراوتر", v -> openRouterPage(
+                "النسخة الاحتياطية: هنوصلك لصفحة SYSTEM > Reboot/Restore. اضغط Save عشان تنزل ملف الإعدادات على موبايلك، واحتفظ بيه. الاسترجاع من نفس الصفحة بـ Load settings. ما تضغطش Restore device إلا لو عايز ترجع لضبط المصنع.",
+                "SYSTEM", "Reboot/Restore")));
+
+        return screenScroll(content);
+    }
+
+    private String loadSpeedHistory() {
+        String history = getSharedPreferences("router_manager", MODE_PRIVATE).getString("speed_history", "");
+        return history.isEmpty() ? "سجل قياسات السرعة هيظهر هنا بعد أول اختبار."
+                : "آخر قياسات السرعة:\n" + history;
+    }
+
+    private void saveSpeedHistory(double download, double upload, long pingMs) {
+        SharedPreferences prefs = getSharedPreferences("router_manager", MODE_PRIVATE);
+        String stamp = new SimpleDateFormat("dd/MM HH:mm", Locale.US).format(new Date());
+        String entry = stamp + " — تنزيل " + String.format(Locale.US, "%.0f", download)
+                + " / رفع " + String.format(Locale.US, "%.0f", upload) + " Mbps — بينغ " + pingMs + " ms";
+        String old = prefs.getString("speed_history", "");
+        String[] lines = old.isEmpty() ? new String[0] : old.split("\n");
+        StringBuilder sb = new StringBuilder(entry);
+        for (int i = 0; i < Math.min(lines.length, 4); i++) sb.append("\n").append(lines[i]);
+        prefs.edit().putString("speed_history", sb.toString()).apply();
+        runOnUiThread(() -> speedHistory.setText(loadSpeedHistory()));
+    }
+
+    private LinearLayout speedCard(String label, TextView value) {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setGravity(Gravity.CENTER);
+        c.setBackground(rounded(CARD_BG, 18));
+        c.setPadding(dp(6), dp(14), dp(6), dp(14));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
+        lp.setMargins(dp(4), dp(4), dp(4), dp(4));
+        c.setLayoutParams(lp);
+        TextView l = text(label, 14, TEXT_MUTED, false);
+        l.setGravity(Gravity.CENTER);
+        value.setGravity(Gravity.CENTER);
+        c.addView(l);
+        c.addView(value);
+        return c;
+    }
+
+    // ---------- الإعدادات ----------
+
+    private LinearLayout buildSettingsScreen() {
+        LinearLayout content = new LinearLayout(this);
+        addTitle(content, "الإعدادات", "إعدادات الاتصال بالراوتر", TEXT_DARK, TEXT_MUTED);
+
+        LinearLayout gatewayCard = card(CARD_BG);
+        gatewayCard.addView(text("عنوان IP الراوتر (Gateway)", 15, TEXT_DARK, true));
+        gatewayInput = new EditText(this);
+        gatewayInput.setHint("192.168.1.1");
+        gatewayInput.setText(gatewayIp);
+        gatewayInput.setTextColor(TEXT_DARK);
+        gatewayInput.setBackground(outlined(0xFFC9D6DD, BG, 12));
+        gatewayInput.setPadding(dp(14), dp(12), dp(14), dp(12));
+        LinearLayout.LayoutParams inputLp = new LinearLayout.LayoutParams(-1, -2);
+        inputLp.setMargins(0, dp(10), 0, dp(4));
+        gatewayInput.setLayoutParams(inputLp);
+        gatewayCard.addView(gatewayInput);
+        content.addView(gatewayCard);
+
+        content.addView(tealButton("حفظ عنوان الراوتر", v -> {
+            String value = gatewayInput.getText().toString().trim();
+            if (value.isEmpty()) {
+                Toast.makeText(this, "اكتب عنوان IP الراوتر الأول", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            gatewayIp = value;
+            refreshHomeStatus();
+            Toast.makeText(this, "اتحفظ: " + gatewayIp, Toast.LENGTH_SHORT).show();
+        }));
+        content.addView(outlinedButton("اكتشاف تلقائي من الواي فاي", v -> {
+            gatewayIp = detectGateway();
+            gatewayInput.setText(gatewayIp);
+            refreshHomeStatus();
+            Toast.makeText(this, "الراوتر على: " + gatewayIp, Toast.LENGTH_SHORT).show();
+        }));
+        content.addView(outlinedButton("فتح صفحة الراوتر", v -> openRouterPage(passwordSteps())));
+
+        LinearLayout themeCard = card(CARD_BG);
+        themeCard.addView(text("المظهر", 16, TEXT_DARK, true));
+        themeCard.addView(text("شاشة الأجهزة بالوضع الليلي الكحلي، وباقي الشاشات بالوضع الفاتح، زي التصميم بالظبط.",
+                14, TEXT_MUTED, false));
+        content.addView(themeCard);
+
+        LinearLayout info = card(TEAL_LIGHT);
+        info.addView(text("راوترك: Innbox G83 (WE فايبر)", 16, TEXT_DARK, true));
+        info.addView(text("صفحة الإدارة على https://192.168.1.1، وبيانات الدخول بتتكتب هناك على موبايلك بس ومش بتتخزن في التطبيق ولا بتتبعت لأي حد.",
+                14, TEXT_DARK, false));
+        content.addView(info);
+
+        return screenScroll(content);
+    }
+
+    // ---------- حسابي ----------
+
+    private LinearLayout buildAccountScreen() {
+        LinearLayout content = new LinearLayout(this);
+        addTitle(content, "حسابي", "معلومات الشبكة والراوتر", TEXT_DARK, TEXT_MUTED);
+
+        LinearLayout info = card(CARD_BG);
+        info.addView(text("الراوتر", 15, TEXT_MUTED, false));
+        info.addView(text("Innbox G83 — WE فايبر GPON", 18, TEXT_DARK, true));
+        info.addView(text("صفحة الإدارة: https://192.168.1.1", 14, TEXT_MUTED, false));
+        content.addView(info);
+
+        LinearLayout security = card(TEAL_LIGHT);
+        security.addView(text("🛡 متصل وآمن", 16, TEXT_DARK, true));
+        security.addView(text("بيانات دخول الراوتر مش بتتخزن في التطبيق، وبتتكتب في صفحة الراوتر على موبايلك بس. خلي باسورد الأدمن مختلف عن باسورد الواي فاي.",
+                14, TEXT_DARK, false));
+        content.addView(security);
+
+        content.addView(outlinedButton("فتح صفحة الراوتر", v -> openRouterPage(passwordSteps())));
+        return screenScroll(content);
+    }
+
+    // ---------- router admin overlay ----------
+
+    private LinearLayout buildRouterOverlay() {
+        LinearLayout overlay = new LinearLayout(this);
+        overlay.setOrientation(LinearLayout.VERTICAL);
+        overlay.setBackgroundColor(BG);
+
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setBackgroundColor(NAVY);
+        header.setPadding(dp(16), dp(12), dp(16), dp(12));
+        TextView title = text("صفحة الراوتر — Innbox G83", 18, TEXT_ON_DARK, true);
+        header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        Button close = new Button(this);
+        close.setText("إغلاق ✕");
+        close.setTextColor(TEXT_ON_DARK);
+        close.setAllCaps(false);
+        close.setBackground(rounded(TEAL, 12));
+        close.setOnClickListener(v -> routerOverlay.setVisibility(View.GONE));
+        header.addView(close);
+        overlay.addView(header);
+
+        routerSteps = text("", 14, TEXT_DARK, false);
+        routerSteps.setPadding(dp(16), dp(12), dp(16), dp(12));
+        ScrollView stepsScroll = new ScrollView(this);
+        stepsScroll.addView(routerSteps);
+        overlay.addView(stepsScroll, new LinearLayout.LayoutParams(-1, dp(170)));
+
+        webView = new WebView(this);
+        WebSettings s = webView.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        webView.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView view, String url) {
+                runPendingClicks();
+            }
+            @Override public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
+                // Innbox G83 uses a self-signed certificate on https://192.168.1.1
+                if (error.getUrl() != null && error.getUrl().contains("192.168.1.1")) handler.proceed();
+                else handler.cancel();
+            }
+        });
+        overlay.addView(webView, new LinearLayout.LayoutParams(-1, 0, 1));
+        return overlay;
+    }
+
+    private String passwordSteps() {
+        return "تغيير باسورد الواي فاي: هنوصلك لصفحة WI-FI > 2.4 GHz. غير خانة Pre-shared key واضغط Apply settings بنفسك.\n"
+                + "لو شبكة 5 GHz شغالة عندك، غير باسوردها من WI-FI > 5 GHz كمان.\n"
+                + "تنبيه: أول ما تغير الباسورد، كل الأجهزة هتفصل ولازم توصلها بالباسورد الجديد.";
+    }
+
+    private void confirmThen(String title, String message, Runnable action) {
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(message)
+                .setPositiveButton("تمام، كمّل", (d, w) -> action.run())
+                .setNegativeButton("إلغاء", null)
+                .show();
+    }
+
+    private void openRouterPage(String actionSteps, String... clickPath) {
+        String gateway = getGateway();
+        pendingClicks = clickPath;
+        routerSteps.setText("راوترك Innbox G83. سجل دخول باسم المستخدم admin والباسورد اللي انت غيرته، والتطبيق هيحاول يوصلك للصفحة المطلوبة تلقائياً بعد تسجيل الدخول.\n\n"
+                + actionSteps + "\n\n"
+                + "مين متصل رسمياً: STATUS > Active clients فيها الـ IP والـ MAC واسم الجهاز وقوة الإشارة RSSI.");
+        routerOverlay.setVisibility(View.VISIBLE);
+        webView.loadUrl("https://" + gateway);
+    }
+
+    /** Clicks menu items by visible text, one per page load, to walk the router menus. */
+    private void runPendingClicks() {
+        if (pendingClicks.length == 0) return;
+        String target = pendingClicks[0];
+        String[] rest = new String[pendingClicks.length - 1];
+        System.arraycopy(pendingClicks, 1, rest, 0, rest.length);
+        pendingClicks = rest;
+        String js = "(function(){var t='" + target.replace("'", "") + "';"
+                + "var els=document.querySelectorAll('a,button,li,td,span,div');"
+                + "for(var i=0;i<els.length;i++){var e=els[i];"
+                + "if(e.children.length===0 && e.textContent.trim()===t){e.click();return 'clicked';}}"
+                + "for(var i=0;i<els.length;i++){var e=els[i];"
+                + "if(e.textContent.trim()===t){e.click();return 'clicked';}}"
+                + "return 'notfound';})()";
+        webView.postDelayed(() -> webView.evaluateJavascript(js, null), 700);
+    }
+
+    @Override public void onBackPressed() {
+        if (routerOverlay.getVisibility() == View.VISIBLE) {
+            if (webView.canGoBack()) webView.goBack();
+            else routerOverlay.setVisibility(View.GONE);
+        } else {
+            super.onBackPressed();
+        }
+    }
+
+    // ---------- functionality (unchanged behaviour) ----------
+
+    private String getGateway() {
+        if (gatewayInput != null) {
+            String value = gatewayInput.getText().toString().trim();
+            if (!value.isEmpty()) gatewayIp = value;
+        }
+        return gatewayIp;
+    }
+
+    private String detectGateway() {
+        try {
+            WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            DhcpInfo dhcp = wm.getDhcpInfo();
+            int ip = dhcp.gateway;
+            if (ip == 0) return "192.168.1.1";
+            return (ip & 0xff) + "." + ((ip >> 8) & 0xff) + "." + ((ip >> 16) & 0xff) + "." + ((ip >> 24) & 0xff);
+        } catch (Exception e) {
+            return "192.168.1.1";
+        }
+    }
+
+    private void scanDevices() {
+        String gateway = getGateway();
+        if (!gateway.contains(".")) {
+            Toast.makeText(this, "عنوان الراوتر مش مظبوط، راجعه من الإعدادات", Toast.LENGTH_LONG).show();
+            return;
+        }
+        String prefix = gateway.substring(0, gateway.lastIndexOf('.') + 1);
+        devicesSubtitle.setText("بفحص الشبكة... استنى شوية");
+        pool.execute(() -> {
+            List<Future<String[]>> futures = new ArrayList<>();
+            for (int i = 1; i <= 254; i++) {
+                final String ip = prefix + i;
+                futures.add(pool.submit(() -> {
+                    try {
+                        InetAddress addr = InetAddress.getByName(ip);
+                        if (addr.isReachable(400)) {
+                            String name = addr.getCanonicalHostName();
+                            return new String[]{ip, name.equals(ip) ? null : name};
+                        }
+                    } catch (Exception ignored) {}
+                    return null;
+                }));
+            }
+            List<String> found = new ArrayList<>();
+            Map<String, String> names = new HashMap<>();
+            for (Future<String[]> f : futures) {
+                try {
+                    String[] r = f.get(3, TimeUnit.SECONDS);
+                    if (r != null) {
+                        found.add(r[0]);
+                        if (r[1] != null) names.put(r[0], r[1]);
+                    }
+                } catch (Exception ignored) {}
+            }
+            Collections.sort(found, (a, b) -> {
+                int la = Integer.parseInt(a.substring(a.lastIndexOf('.') + 1));
+                int lb = Integer.parseInt(b.substring(b.lastIndexOf('.') + 1));
+                return Integer.compare(la, lb);
+            });
+            Map<String, String> macs = readArpTable();
+            runOnUiThread(() -> {
+                devicesSubtitle.setText("الأجهزة اللي ردت على الشبكة: " + found.size());
+                homeDeviceCount.setText("الأجهزة المتصلة: " + found.size());
+                renderDevices(found, names, macs);
+                updateNewDeviceBanner(found);
+            });
+        });
+    }
+
+    private void updateNewDeviceBanner(List<String> found) {
+        SharedPreferences prefs = getSharedPreferences("router_manager", MODE_PRIVATE);
+        Set<String> known = prefs.getStringSet("known_ips", null);
+        if (known == null) {
+            prefs.edit().putStringSet("known_ips", new HashSet<>(found)).apply();
+            newDeviceBanner.setText("تم حفظ الأجهزة الحالية (" + found.size() + ") كقائمة معروفة. لو جهاز جديد دخل الشبكة بعد كده، التنبيه هيظهر هنا.");
+            return;
+        }
+        List<String> newOnes = new ArrayList<>();
+        for (String ip : found) if (!known.contains(ip)) newOnes.add(ip);
+        if (newOnes.isEmpty()) {
+            newDeviceBanner.setText("مفيش أجهزة جديدة من آخر فحص. شبكتك زي ما هي.");
+        } else {
+            newDeviceBanner.setText("جهاز جديد دخل الشبكة: " + String.join("، ", newOnes)
+                    + " — لو مش جهازك، غير باسورد الواي فاي من صفحة الراوتر.");
+            Set<String> updated = new HashSet<>(known);
+            updated.addAll(found);
+            prefs.edit().putStringSet("known_ips", updated).apply();
+        }
+    }
+
+    private Map<String, String> readArpTable() {
+        Map<String, String> macs = new HashMap<>();
+        try (BufferedReader br = new BufferedReader(new FileReader("/proc/net/arp"))) {
+            String line;
+            br.readLine();
+            while ((line = br.readLine()) != null) {
+                String[] parts = line.trim().split("\\s+");
+                if (parts.length >= 4 && !parts[3].equals("00:00:00:00:00:00")) {
+                    macs.put(parts[0], parts[3]);
+                }
+            }
+        } catch (Exception ignored) {}
+        return macs;
+    }
+
+    private void speedTest() {
+        startSpeedButton.setEnabled(false);
+        speedStatus.setText("بقيس السرعة... استنى حوالي 15 ثانية");
+        bigDownload.setText("…");
+        pool.execute(() -> {
+            try {
+                long t0 = System.nanoTime();
+                HttpURLConnection ping = (HttpURLConnection) new URL("https://speed.cloudflare.com/__down?bytes=0").openConnection();
+                ping.setConnectTimeout(5000); ping.setReadTimeout(5000);
+                ping.getResponseCode(); ping.disconnect();
+                long pingMs = (System.nanoTime() - t0) / 1_000_000;
+                final long pingFinal = pingMs;
+                runOnUiThread(() -> pingValue.setText(pingMs + " ms"));
+
+                int bytes = 10_000_000;
+                long start = System.nanoTime();
+                HttpURLConnection dl = (HttpURLConnection) new URL("https://speed.cloudflare.com/__down?bytes=" + bytes).openConnection();
+                dl.setConnectTimeout(10000); dl.setReadTimeout(30000);
+                long total = 0;
+                try (InputStream in = dl.getInputStream()) {
+                    byte[] buf = new byte[65536]; int n;
+                    while ((n = in.read(buf)) > 0) total += n;
+                }
+                double secs = (System.nanoTime() - start) / 1e9;
+                double downloadMbps = total * 8 / secs / 1e6;
+                runOnUiThread(() -> {
+                    bigDownload.setText(String.format(Locale.US, "%.0f", downloadMbps));
+                    downloadValue.setText(String.format(Locale.US, "%.1f Mbps", downloadMbps));
+                    homeSpeedSummary.setText(String.format(Locale.US, "%.0f Mbps", downloadMbps));
+                });
+
+                byte[] payload = new byte[2_000_000];
+                start = System.nanoTime();
+                HttpURLConnection ul = (HttpURLConnection) new URL("https://speed.cloudflare.com/__up").openConnection();
+                ul.setRequestMethod("POST"); ul.setDoOutput(true);
+                ul.setConnectTimeout(10000); ul.setReadTimeout(30000);
+                try (OutputStream out = ul.getOutputStream()) { out.write(payload); }
+                ul.getResponseCode(); ul.disconnect();
+                secs = (System.nanoTime() - start) / 1e9;
+                double uploadMbps = payload.length * 8 / secs / 1e6;
+                saveSpeedHistory(downloadMbps, uploadMbps, pingFinal);
+                runOnUiThread(() -> {
+                    uploadValue.setText(String.format(Locale.US, "%.1f Mbps", uploadMbps));
+                    speedStatus.setText("خلص القياس. دي سرعة موبايلك على الشبكة الحالية دلوقتي.");
+                    startSpeedButton.setEnabled(true);
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    bigDownload.setText("—");
+                    speedStatus.setText("حصلت مشكلة في القياس: " + e.getMessage());
+                    startSpeedButton.setEnabled(true);
+                });
+            }
+        });
+    }
+}
