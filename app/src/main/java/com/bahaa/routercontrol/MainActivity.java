@@ -562,6 +562,7 @@ public class MainActivity extends AppCompatActivity {
         macCard.addView(text("الأجهزة المسموح لها عندك", 15, TEXT_ON_DARK, true));
         macListBox = new LinearLayout(this);
         macListBox.setOrientation(LinearLayout.VERTICAL);
+        macListBox.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
         macCard.addView(macListBox);
         content.addView(macCard);
         renderMacList();
@@ -591,6 +592,7 @@ public class MainActivity extends AppCompatActivity {
         content.addView(connectedHint);
         devicesList = new LinearLayout(this);
         devicesList.setOrientation(LinearLayout.VERTICAL);
+        devicesList.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
         content.addView(devicesList);
 
         TextView note = text("ملحوظة: بعض الأجهزة (خصوصاً الموبايلات) ممكن ما تردش على الفحص، والقائمة الأدق دايماً هي صفحة الراوتر نفسها (Connected Devices / DHCP Client List).",
