@@ -1005,9 +1005,7 @@ public class MainActivity extends AppCompatActivity {
     private void openRouterPage(String actionSteps, String... clickPath) {
         String gateway = getGateway();
         pendingClicks = clickPath;
-        routerSteps.setText("راوترك Innbox G83. سجل دخول باسم المستخدم admin والباسورد اللي انت غيرته، والتطبيق هيحاول يوصلك للصفحة المطلوبة تلقائياً بعد تسجيل الدخول.\n\n"
-                + actionSteps + "\n\n"
-                + "مين متصل رسمياً: STATUS > Active clients فيها الـ IP والـ MAC واسم الجهاز وقوة الإشارة RSSI.");
+        routerSteps.setText(actionSteps);
         routerOverlay.setVisibility(View.VISIBLE);
         webView.loadUrl("https://" + gateway);
     }
