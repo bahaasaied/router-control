@@ -1374,6 +1374,9 @@ public class MainActivity extends AppCompatActivity {
             + "else if(action=='reboot'){done=clickText(['reboot','restart']);}"
             + "if(done){try{RawtaryBridge.onDirectDone(action);}catch(e){}}"
             + "})()";
+        for (int delay : new int[]{2000, 5000, 8000, 11000, 14000, 17000, 20000, 24000, 28000}) {
+            view.postDelayed(() -> { if (directAction != null) view.evaluateJavascript(js, null); }, delay);
+        }
         view.postDelayed(() -> view.evaluateJavascript(js, null), 3500);
         view.postDelayed(() -> view.evaluateJavascript(js, null), 7000);
         view.postDelayed(() -> view.evaluateJavascript(js, null), 13000);
