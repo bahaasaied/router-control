@@ -953,6 +953,9 @@ public class MainActivity extends AppCompatActivity {
             @JavascriptInterface public void onRouterRows(String rows) {
                 importRouterRows(rows);
             }
+            @JavascriptInterface public void onNavLog(String msg) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show());
+            }
             @JavascriptInterface public void onNavDone() {
                 pendingClicks = new String[0];
             }
@@ -1031,7 +1034,7 @@ public class MainActivity extends AppCompatActivity {
             + "if(best){var el=best;for(var up=0;up<4&&el;up++){try{el.dispatchEvent(new MouseEvent('mousedown',{bubbles:true}));el.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}));el.click();}catch(e){}el=el.parentElement;}return true;}}return false;}"
             + "var timer=setInterval(function(){tries++;"
             + "if(idx>=targets.length){clearInterval(timer);try{RawtaryBridge.onNavDone();}catch(e){}return;}if(tries>40){clearInterval(timer);return;}"
-            + "if(clickTarget(targets[idx])){idx++;tries=0;}"
+            + "if(clickTarget(targets[idx])){try{RawtaryBridge.onNavLog('دست على '+targets[idx]);}catch(e){}idx++;tries=0;}else if(tries==20){try{RawtaryBridge.onNavLog('مش لاقي '+targets[idx]);}catch(e){}}"
             + "},1500);})()";
         webView.postDelayed(() -> webView.evaluateJavascript(js, null), 1000);
     }
