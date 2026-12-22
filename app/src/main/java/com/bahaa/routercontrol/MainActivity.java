@@ -207,6 +207,8 @@ public class MainActivity extends AppCompatActivity {
         b.setTypeface(Typeface.DEFAULT_BOLD);
         b.setBackground(rounded(TEAL, 16));
         b.setAllCaps(false);
+        b.setSingleLine(true);
+        b.setMinHeight(dp(52));
         b.setPadding(dp(16), dp(14), dp(16), dp(14));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.setMargins(dp(16), dp(8), dp(16), dp(8));
@@ -299,6 +301,7 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout statusRow = new LinearLayout(this);
         statusRow.setOrientation(LinearLayout.HORIZONTAL);
         statusRow.setGravity(Gravity.CENTER_VERTICAL);
+        statusRow.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
         TextView connected = text("● متصل", 20, TEXT_ON_DARK, true);
         TextView connectedEn = text("Connected", 13, TEXT_ON_DARK_MUTED, false);
         LinearLayout statusTexts = new LinearLayout(this);
@@ -322,6 +325,7 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout info = card(CARD_BG);
         LinearLayout infoRow = new LinearLayout(this);
         infoRow.setOrientation(LinearLayout.HORIZONTAL);
+        infoRow.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
         LinearLayout ipBox = new LinearLayout(this);
         ipBox.setOrientation(LinearLayout.VERTICAL);
         ipBox.addView(text("عنوان IP الراوتر", 13, TEXT_MUTED, false));
@@ -677,7 +681,7 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout big = card(CARD_BG);
         TextView bigLabel = text("سرعة التنزيل", 15, TEXT_MUTED, false);
         bigLabel.setGravity(Gravity.CENTER);
-        bigDownload = text("—", 56, NAVY, true);
+        bigDownload = text("—", 56, TEXT_ON_DARK, true);
         bigDownload.setGravity(Gravity.CENTER);
         TextView unit = text("Mbps", 16, TEAL, true);
         unit.setGravity(Gravity.CENTER);
@@ -689,6 +693,7 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout cards = new LinearLayout(this);
         cards.setOrientation(LinearLayout.HORIZONTAL);
         cards.setPadding(dp(12), dp(4), dp(12), dp(4));
+        cards.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
         downloadValue = text("—", 17, TEXT_DARK, true);
         pingValue = text("—", 17, TEXT_DARK, true);
         uploadValue = text("—", 17, TEXT_DARK, true);
