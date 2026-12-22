@@ -1301,7 +1301,10 @@ public class MainActivity extends AppCompatActivity {
             texts.setOrientation(LinearLayout.VERTICAL);
             texts.addView(text(entry[1].isEmpty() ? "جهاز بدون اسم" : entry[1], 15, TEXT_ON_DARK, true));
             texts.addView(text(mac, 12, TEXT_ON_DARK_MUTED, false));
-            row.addView(texts, new LinearLayout.LayoutParams(0, -2, 1));
+            row.addView(texts, new LinearLayout.LayoutParams(-1, -2));
+            LinearLayout macBtns = new LinearLayout(this);
+            macBtns.setOrientation(LinearLayout.HORIZONTAL);
+            macBtns.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
             Button rename = new Button(this);
             rename.setText("تسمية");
             rename.setTextColor(TEXT_ON_DARK);
@@ -1339,7 +1342,9 @@ public class MainActivity extends AppCompatActivity {
                         + "في جدول Existing MAC filtering علّم على خانة Remove جنب الـ MAC ده واضغط Remove Selected، وبعدين Apply settings بنفسك.",
                         "WI-FI", "MAC Authentication");
                 }));
-            row.addView(delete);
+            delete.setLayoutParams(new LinearLayout.LayoutParams(0, dp(44), 1));
+            macBtns.addView(delete);
+            row.addView(macBtns);
             macListBox.addView(row);
         }
     }
