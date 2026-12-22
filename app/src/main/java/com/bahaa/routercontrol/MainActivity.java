@@ -1030,7 +1030,7 @@ public class MainActivity extends AppCompatActivity {
             + "function clickTarget(t){var ds=docs();for(var d=0;d<ds.length;d++){"
             + "var els=ds[d].querySelectorAll('a,button,li,td,span,div');var best=null;"
             + "for(var i=0;i<els.length;i++){var e=els[i];var tx=e.textContent.trim();"
-            + "if(tx===t){if(e.children.length===0){best=e;break;}if(!best)best=e;}}"
+            + "var hay=(tx+' '+(e.getAttribute&&((e.getAttribute('href')||'')+' '+(e.getAttribute('title')||'')+' '+(e.getAttribute('alt')||'')))).toLowerCase();if(hay.indexOf(t.toLowerCase())>=0&&tx.length<40){if(e.children.length===0){best=e;break;}if(!best)best=e;}}"
             + "if(best){var el=best;for(var up=0;up<4&&el;up++){try{el.dispatchEvent(new MouseEvent('mousedown',{bubbles:true}));el.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}));el.click();}catch(e){}el=el.parentElement;}return true;}}return false;}"
             + "var timer=setInterval(function(){tries++;"
             + "if(idx>=targets.length){clearInterval(timer);try{RawtaryBridge.onNavDone();}catch(e){}return;}if(tries>40){clearInterval(timer);return;}"
