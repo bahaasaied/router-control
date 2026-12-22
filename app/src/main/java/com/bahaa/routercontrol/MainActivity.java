@@ -497,6 +497,49 @@ public class MainActivity extends AppCompatActivity {
                 "WI-FI", "MAC Authentication");
         });
         macCard.addView(addMac);
+
+        // تشغيل/إلغاء الوايت ليست
+        LinearLayout wlRow = new LinearLayout(this);
+        wlRow.setOrientation(LinearLayout.HORIZONTAL);
+        wlRow.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
+        Button wlOff = new Button(this);
+        wlOff.setText("إلغاء الوايت ليست");
+        wlOff.setTextColor(Color.WHITE);
+        wlOff.setTypeface(Typeface.DEFAULT_BOLD);
+        wlOff.setAllCaps(false);
+        wlOff.setBackground(rounded(RED, 14));
+        wlOff.setPadding(dp(8), dp(12), dp(8), dp(12));
+        LinearLayout.LayoutParams wlLp = new LinearLayout.LayoutParams(0, -2, 1);
+        wlLp.setMargins(0, dp(10), dp(4), 0);
+        wlOff.setLayoutParams(wlLp);
+        wlOff.setOnClickListener(v -> confirmThen(
+            "إلغاء الوايت ليست؟",
+            "كده أي جهاز معاه باسورد الواي فاي هيدخل الشبكة عادي من غير ما تضيف الـ MAC بتاعه. القائمة اللي حاططها هتفضل محفوظة في الراوتر وتقدر ترجع تشغلها تاني.",
+            () -> openRouterPage(
+                "إلغاء الوايت ليست: هنوصلك لصفحة WI-FI > MAC Authentication. "
+                + "في خانة MAC filtering mode اختار Disable، وبعدين اضغط Apply settings بنفسك. "
+                + "كده الأجهزة هتدخل بالباسورد بس.",
+                "WI-FI", "MAC Authentication")));
+        wlRow.addView(wlOff);
+        Button wlOn = new Button(this);
+        wlOn.setText("تشغيل الوايت ليست");
+        wlOn.setTextColor(Color.WHITE);
+        wlOn.setTypeface(Typeface.DEFAULT_BOLD);
+        wlOn.setAllCaps(false);
+        wlOn.setBackground(rounded(TEAL, 14));
+        wlOn.setPadding(dp(8), dp(12), dp(8), dp(12));
+        LinearLayout.LayoutParams wlLp2 = new LinearLayout.LayoutParams(0, -2, 1);
+        wlLp2.setMargins(dp(4), dp(10), 0, 0);
+        wlOn.setLayoutParams(wlLp2);
+        wlOn.setOnClickListener(v -> confirmThen(
+            "تشغيل الوايت ليست تاني؟",
+            "كده بس الأجهزة اللي الـ MAC بتاعها في القائمة هي اللي هتدخل، وأي جهاز تاني هيفصل حتى لو معاه الباسورد. اتأكد إن موبايلك نفسه في القائمة قبل ما تشغلها عشان ما تقفلش على نفسك.",
+            () -> openRouterPage(
+                "تشغيل الوايت ليست: هنوصلك لصفحة WI-FI > MAC Authentication. "
+                + "في خانة MAC filtering mode اختار Only allow listed MACs، وبعدين اضغط Apply settings بنفسك.",
+                "WI-FI", "MAC Authentication")));
+        wlRow.addView(wlOn);
+        macCard.addView(wlRow);
         macCard.addView(text("الأجهزة المسموح لها عندك", 15, TEXT_ON_DARK, true));
         macListBox = new LinearLayout(this);
         macListBox.setOrientation(LinearLayout.VERTICAL);
