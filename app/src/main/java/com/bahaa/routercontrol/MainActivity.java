@@ -1371,6 +1371,7 @@ public class MainActivity extends AppCompatActivity {
             + "if(action=='ssid'){var el=byName('Wlan_Ssid');if(el){el.value=value;fire(el);done=applyBtn();}}"
             + "else if(action=='wifipass'){var el=byName('WlanWpa_SharedKey');if(el){el.value=value;fire(el);done=applyBtn();}}"
             + "else if(action=='hide'||action=='unhide'){var el=byName('Wlan_cbHide');if(el){if(el.checked!==(action=='hide'))el.click();el.checked=(action=='hide');fire(el);done=applyBtn();}}"
+            + "try{RawtaryBridge.onNavLog(action+' done='+done);}catch(e){}"
             + "if(done){try{RawtaryBridge.onDirectDone(action);}catch(e){}}"
             + "else "
             + "if(action=='ssid'){var el=findInput(['ssid','network name','wlan name'],'text')||findInput(['ssid'],'');"
