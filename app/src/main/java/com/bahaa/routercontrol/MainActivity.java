@@ -856,6 +856,9 @@ public class MainActivity extends AppCompatActivity {
                     view.postDelayed(() -> view.evaluateJavascript(
                         "(function(){try{RawtaryBridge.onRouterText(document.body.innerText);}catch(e){}})()",
                         null), 2500);
+                    view.postDelayed(() -> view.evaluateJavascript(
+                        "(function(){try{RawtaryBridge.onRouterText(document.body.innerText);}catch(e){}})()",
+                        null), 6000);
                 }
             }
             @Override public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
@@ -1159,28 +1162,27 @@ public class MainActivity extends AppCompatActivity {
 
     private void importRouterDevices(String bodyText) {
         if (bodyText == null) return;
-        java.util.regex.Pattern ipPat = java.util.regex.Pattern.compile("\\d+\\.\\d+\\.\\d+\\.\\d+");
-        java.util.regex.Pattern macPat = java.util.regex.Pattern.compile("([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}");
+        String[] tokens = bodyText.split("\\s+");
+        java.util.regex.Pattern ipPat = java.util.regex.Pattern.compile("^\\d+\\.\\d+\\.\\d+\\.\\d+$");
+        java.util.regex.Pattern macPat = java.util.regex.Pattern.compile("^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$");
         SharedPreferences prefs = getSharedPreferences("router_manager", MODE_PRIVATE);
         int imported = 0;
-        for (String line : bodyText.split("\n")) {
-            java.util.regex.Matcher im = ipPat.matcher(line);
-            java.util.regex.Matcher mm = macPat.matcher(line);
-            if (!im.find() || !mm.find()) continue;
-            String ip = im.group();
-            String mac = mm.group().replace("-", ":").toUpperCase(Locale.US);
-            String rest = line.replace(ip, " ").replace(mm.group(), " ")
-                    .replaceAll("(?i)active|client|wlan|eth|host|name|mac|address|ip", " ")
-                    .replaceAll("[|\\t]+", " ").trim();
-            String[] tokens = rest.split("\\s+");
-            String host = null;
-            for (String tok : tokens) {
-                if (tok.length() >= 3 && tok.matches(".*[A-Za-z].*")
-                        && !tok.matches("(?i)-?\\d+dBm") && !tok.contains(":")) { host = tok; break; }
+        for (int i = 0; i < tokens.length; i++) {
+            if (!macPat.matcher(tokens[i]).matches()) continue;
+            String mac = tokens[i].replace("-", ":").toUpperCase(Locale.US);
+            String ip = null, host = null;
+            for (int j = Math.max(0, i - 8); j < Math.min(tokens.length, i + 9); j++) {
+                String tok = tokens[j];
+                if (ip == null && ipPat.matcher(tok).matches()) ip = tok;
+                if (host == null && tok.length() >= 3 && tok.matches(".*[A-Za-z].*")
+                        && !macPat.matcher(tok).matches() && !ipPat.matcher(tok).matches()
+                        && !tok.matches("(?i)-?\\d+dBm") && !tok.contains(":")
+                        && !tok.matches("(?i)active|clients|host|name|mac|address|interface|uptime|noise|rssi|wlan.*|eth.*|status|wi-fi|network|applications|system|information|logout|home"))
+                    host = tok;
             }
             if (host != null) {
-                prefs.edit().putString("name_" + mac, host)
-                        .putString("name_" + ip, host).apply();
+                prefs.edit().putString("name_" + mac, host).apply();
+                if (ip != null) prefs.edit().putString("name_" + ip, host).apply();
                 saveMacEntry(mac, host);
                 imported++;
             }
@@ -1195,7 +1197,6 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    // ---------- قائمة الـ MAC المسموح لها (محفوظة في التطبيق) ----------
     private java.util.List<String[]> macEntries() {
         java.util.List<String[]> list = new ArrayList<>();
         Set<String> set = getSharedPreferences("router_manager", MODE_PRIVATE)
