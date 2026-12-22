@@ -1054,7 +1054,7 @@ public class MainActivity extends AppCompatActivity {
             + "if(best){var r=best.getBoundingClientRect();var cx=r.left+r.width/2,cy=r.top+r.height/2;var ds2=docs();for(var dd=0;dd<ds2.length;dd++){try{var at=ds2[dd].elementFromPoint(cx,cy);if(at){at.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,clientX:cx,clientY:cy}));at.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,clientX:cx,clientY:cy}));at.click();}}catch(e){}}var el=best;for(var up=0;up<4&&el;up++){try{el.click();}catch(e){}el=el.parentElement;}return true;}}return false;}"
             + "var timer=setInterval(function(){tries++;"
             + "if(idx>=targets.length){clearInterval(timer);try{RawtaryBridge.onNavDone();}catch(e){}return;}if(tries>40){clearInterval(timer);return;}"
-            + "if(clickTarget(targets[idx])){try{RawtaryBridge.onNavLog('دست على '+targets[idx]);}catch(e){}idx++;tries=0;}else if(tries==20){try{RawtaryBridge.onNavLog('مش لاقي '+targets[idx]);}catch(e){}}"
+            + "if(clickTarget(targets[idx])){idx++;tries=0;}"
             + "},1500);})()";
         webView.postDelayed(() -> webView.evaluateJavascript(js, null), 1000);
     }
@@ -1369,7 +1369,10 @@ public class MainActivity extends AppCompatActivity {
             + "if(action=='ssid'){var el=byName('Wlan_Ssid');if(el){el.value=value;fire(el);done=applyBtn();}}"
             + "if(action=='wifipass'){var el=byName('WlanWpa_SharedKey');if(el){el.value=value;fire(el);done=applyBtn();}}"
             + "if(action=='hide'||action=='unhide'){var el=byName('Wlan_cbHide');if(el){if(el.checked!==(action=='hide'))el.click();el.checked=(action=='hide');fire(el);done=applyBtn();}}"
-            + "try{RawtaryBridge.onNavLog(action+' done='+done);}catch(e){}"
+            + "if(action=='addmac'){var ds=docs();for(var d=0;d<ds.length&&!done;d++){var ins=ds[d].querySelectorAll('input');for(var i=0;i<ins.length;i++){if((ins[i].name||'').toLowerCase().indexOf('mac')>=0&&ins[i].type=='text'){ins[i].value=value;fire(ins[i]);var btns=ds[d].querySelectorAll('button,input[type=button],input[type=submit]');for(var j=0;j<btns.length;j++){if(((btns[j].innerText||btns[j].value||'')+'').trim().toLowerCase()=='add'){btns[j].click();done=true;break;}}break;}}}}"
+            + "if(action=='whitelist_off'||action=='whitelist_on'){var ds=docs();for(var d=0;d<ds.length&&!done;d++){var sels=ds[d].querySelectorAll('select');for(var i=0;i<sels.length;i++){for(var j=0;j<sels[i].options.length;j++){var tx=sels[i].options[j].text.toLowerCase();if((action=='whitelist_off'&&tx.indexOf('disable')>=0)||(action=='whitelist_on'&&tx.indexOf('allow')>=0)){sels[i].selectedIndex=j;fire(sels[i]);done=applyBtn();break;}}}}}"
+            + "if(action=='blockmac'){var ds=docs();for(var d=0;d<ds.length&&!done;d++){var trs=ds[d].querySelectorAll('tr');for(var i=0;i<trs.length;i++){if((trs[i].innerText||'').toUpperCase().indexOf(value.toUpperCase())>=0){var cb=trs[i].querySelector('input[type=checkbox]');if(cb){cb.checked=true;fire(cb);var btns=ds[d].querySelectorAll('button,input[type=button],input[type=submit]');for(var j=0;j<btns.length;j++){if(((btns[j].innerText||btns[j].value||'')+'').toLowerCase().indexOf('remove')>=0){btns[j].click();done=true;break;}}break;}}}}}"
+            + "if(action=='reboot'){var ds=docs();for(var d=0;d<ds.length&&!done;d++){var btns=ds[d].querySelectorAll('button,input[type=button],input[type=submit]');for(var j=0;j<btns.length;j++){var tx=((btns[j].innerText||btns[j].value||'')+'').trim().toLowerCase();if(tx=='reboot'||tx=='restart'){btns[j].click();done=true;break;}}}}"
             + "if(done){try{RawtaryBridge.onDirectDone(action);}catch(e){}}"
             + "})()";
         view.evaluateJavascript(js, null);
