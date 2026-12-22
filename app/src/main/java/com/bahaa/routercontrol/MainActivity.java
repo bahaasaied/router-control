@@ -953,6 +953,9 @@ public class MainActivity extends AppCompatActivity {
             @JavascriptInterface public void onRouterRows(String rows) {
                 importRouterRows(rows);
             }
+            @JavascriptInterface public void onNavDone() {
+                pendingClicks = new String[0];
+            }
             @JavascriptInterface public void onDirectDone(String action) {
                 directAction = null;
                 runOnUiThread(() -> {
@@ -1019,7 +1022,6 @@ public class MainActivity extends AppCompatActivity {
             targets.append(org.json.JSONObject.quote(pendingClicks[i]));
         }
         targets.append("]");
-        pendingClicks = new String[0];
         String js = "(function(){var targets=" + targets + ";var idx=0;var tries=0;"
             + "function docs(){var out=[];function walk(w){try{out.push(w.document);for(var i=0;i<w.frames.length;i++)walk(w.frames[i]);}catch(e){}}walk(window);return out;}"
             + "function clickTarget(t){var ds=docs();for(var d=0;d<ds.length;d++){"
@@ -1028,7 +1030,7 @@ public class MainActivity extends AppCompatActivity {
             + "if(tx===t){if(e.children.length===0){best=e;break;}if(!best)best=e;}}"
             + "if(best){best.click();return true;}}return false;}"
             + "var timer=setInterval(function(){tries++;"
-            + "if(idx>=targets.length||tries>40){clearInterval(timer);return;}"
+            + "if(idx>=targets.length){clearInterval(timer);try{RawtaryBridge.onNavDone();}catch(e){}return;}if(tries>40){clearInterval(timer);return;}"
             + "if(clickTarget(targets[idx])){idx++;tries=0;}"
             + "},1500);})()";
         webView.postDelayed(() -> webView.evaluateJavascript(js, null), 1000);
