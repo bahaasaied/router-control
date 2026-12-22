@@ -101,6 +101,7 @@ public class MainActivity extends AppCompatActivity {
     private TextView devicesSubtitle, newDeviceBanner;
     private LinearLayout devicesList;
     private LinearLayout macListBox;
+    private final Set<String> newDeviceIps = new HashSet<>();
     // Speed widgets
     private TextView bigDownload, downloadValue, pingValue, uploadValue, speedStatus;
     private Button startSpeedButton;
@@ -149,6 +150,8 @@ public class MainActivity extends AppCompatActivity {
         showScreen(homeScreen, 0);
         refreshHomeStatus();
         checkForUpdate(false);
+        WorkManager.getInstance(this).cancelUniqueWork("monitor");
+        setPref("monitor_enabled", false);
     }
 
     // ---------- small view helpers ----------
@@ -571,7 +574,9 @@ public class MainActivity extends AppCompatActivity {
     private void renderDevices(List<String> ips, Map<String, String> names, Map<String, String> macs) {
         devicesList.removeAllViews();
         for (String ip : ips) {
-            LinearLayout row = card(NAVY_CARD);
+            boolean isNew = newDeviceIps.contains(ip);
+            LinearLayout row = card(isNew ? 0xFF4A1620 : NAVY_CARD);
+            if (isNew) row.setBackground(outlined(RED, 0xFF4A1620, 20));
             LinearLayout line = new LinearLayout(this);
             line.setOrientation(LinearLayout.HORIZONTAL);
             line.setGravity(Gravity.CENTER_VERTICAL);
@@ -582,7 +587,7 @@ public class MainActivity extends AppCompatActivity {
             String customName = getSharedPreferences("router_manager", MODE_PRIVATE)
                     .getString("name_" + (macForName != null ? macForName : ip), null);
             String name = names.get(ip);
-            texts.addView(text(customName != null ? customName : (name != null ? name : "جهاز"), 16, TEXT_ON_DARK, true));
+            texts.addView(text((isNew ? "🔴 جهاز جديد — " : "") + (customName != null ? customName : (name != null ? name : "جهاز")), 16, isNew ? 0xFFFF8A80 : TEXT_ON_DARK, true));
             texts.addView(text(ip, 14, TEXT_ON_DARK_MUTED, false));
             String mac = macs.get(ip);
             if (mac != null) texts.addView(text(mac, 12, TEXT_ON_DARK_MUTED, false));
@@ -755,14 +760,6 @@ public class MainActivity extends AppCompatActivity {
         content.addView(outlinedButton("فتح صفحة الراوتر", v -> openRouterPage(passwordSteps())));
         content.addView(tealButton("فحص التحديثات ⬇", v -> checkForUpdate(true)));
         content.addView(text("إصدار التطبيق: " + appVersion(), 13, TEXT_MUTED, false));
-        content.addView(tealButton("تنبيه جهاز جديد: " + (prefOn("monitor_enabled") ? "شغال ✓" : "مقفول"), v -> {
-            boolean on = !prefOn("monitor_enabled");
-            setPref("monitor_enabled", on);
-            if (on) { requestNotifyPermission(); scheduleMonitor(); }
-            else WorkManager.getInstance(this).cancelUniqueWork("monitor");
-            Toast.makeText(this, on ? "تنبيه الجهاز الجديد اشتغل، أول فحص هيبقى الأساس ومش هيبعت تنبيه" : "تنبيه الجهاز الجديد اتقفل", Toast.LENGTH_LONG).show();
-            recreate();
-        }));
         content.addView(tealButton("اختبار سرعة تلقائي يومي: " + (prefOn("auto_speed_enabled") ? "شغال ✓" : "مقفول"), v -> {
             boolean on = !prefOn("auto_speed_enabled");
             setPref("auto_speed_enabled", on);
@@ -961,8 +958,8 @@ public class MainActivity extends AppCompatActivity {
             runOnUiThread(() -> {
                 devicesSubtitle.setText("الأجهزة اللي ردت على الشبكة: " + found.size());
                 homeDeviceCount.setText("الأجهزة المتصلة: " + found.size());
-                renderDevices(found, names, macs);
                 updateNewDeviceBanner(found);
+                renderDevices(found, names, macs);
             });
         });
     }
@@ -977,11 +974,13 @@ public class MainActivity extends AppCompatActivity {
         }
         List<String> newOnes = new ArrayList<>();
         for (String ip : found) if (!known.contains(ip)) newOnes.add(ip);
+        newDeviceIps.clear();
+        newDeviceIps.addAll(newOnes);
         if (newOnes.isEmpty()) {
             newDeviceBanner.setText("مفيش أجهزة جديدة من آخر فحص. شبكتك زي ما هي.");
         } else {
             newDeviceBanner.setText("جهاز جديد دخل الشبكة: " + String.join("، ", newOnes)
-                    + " — لو مش جهازك، غير باسورد الواي فاي من صفحة الراوتر.");
+                    + " — هتلاقيه مميز بالأحمر تحت. لو مش جهازك، غير باسورد الواي فاي من صفحة الراوتر.");
             Set<String> updated = new HashSet<>(known);
             updated.addAll(found);
             prefs.edit().putStringSet("known_ips", updated).apply();
