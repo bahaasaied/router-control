@@ -102,6 +102,7 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout devicesList;
     private LinearLayout macListBox;
     private final Set<String> newDeviceIps = new HashSet<>();
+    private TextView connectedNowTitle;
     // Speed widgets
     private TextView bigDownload, downloadValue, pingValue, uploadValue, speedStatus;
     private Button startSpeedButton;
@@ -557,6 +558,12 @@ public class MainActivity extends AppCompatActivity {
 
         content.addView(tealButton("فحص الشبكة دلوقتي", v -> scanDevices()));
 
+        connectedNowTitle = text("الأجهزة المتصلة دلوقتي", 17, TEXT_ON_DARK, true);
+        connectedNowTitle.setPadding(dp(20), dp(14), dp(20), dp(2));
+        content.addView(connectedNowTitle);
+        TextView connectedHint = text("دوس فحص الشبكة عشان تظهر الأجهزة المتصلة في اللحظة دي، والجديد منها هيظهر بالأحمر.", 13, TEXT_ON_DARK_MUTED, false);
+        connectedHint.setPadding(dp(20), 0, dp(20), dp(4));
+        content.addView(connectedHint);
         devicesList = new LinearLayout(this);
         devicesList.setOrientation(LinearLayout.VERTICAL);
         content.addView(devicesList);
@@ -957,6 +964,8 @@ public class MainActivity extends AppCompatActivity {
             Map<String, String> macs = readArpTable();
             runOnUiThread(() -> {
                 devicesSubtitle.setText("الأجهزة اللي ردت على الشبكة: " + found.size());
+                String scanTime = new SimpleDateFormat("HH:mm", Locale.US).format(new Date());
+                connectedNowTitle.setText("الأجهزة المتصلة دلوقتي (" + found.size() + ") — آخر فحص " + scanTime);
                 homeDeviceCount.setText("الأجهزة المتصلة: " + found.size());
                 updateNewDeviceBanner(found);
                 renderDevices(found, names, macs);
