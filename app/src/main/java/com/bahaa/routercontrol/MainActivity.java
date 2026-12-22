@@ -962,6 +962,12 @@ public class MainActivity extends AppCompatActivity {
                 return Integer.compare(la, lb);
             });
             Map<String, String> macs = readArpTable();
+            for (String ip : found) {
+                if (!names.containsKey(ip)) {
+                    String vendor = vendorForMac(macs.get(ip));
+                    if (vendor != null) names.put(ip, vendor);
+                }
+            }
             runOnUiThread(() -> {
                 devicesSubtitle.setText("الأجهزة اللي ردت على الشبكة: " + found.size());
                 String scanTime = new SimpleDateFormat("HH:mm", Locale.US).format(new Date());
@@ -1004,11 +1010,48 @@ public class MainActivity extends AppCompatActivity {
             while ((line = br.readLine()) != null) {
                 String[] parts = line.trim().split("\\s+");
                 if (parts.length >= 4 && !parts[3].equals("00:00:00:00:00:00")) {
-                    macs.put(parts[0], parts[3]);
+                    macs.put(parts[0], parts[3].toUpperCase(Locale.US));
                 }
             }
         } catch (Exception ignored) {}
+        if (macs.isEmpty()) {
+            try {
+                Process proc = Runtime.getRuntime().exec(new String[]{"ip", "neigh", "show"});
+                BufferedReader br = new BufferedReader(new java.io.InputStreamReader(proc.getInputStream()));
+                String line;
+                java.util.regex.Pattern pat = java.util.regex.Pattern.compile(
+                        "(\\d+\\.\\d+\\.\\d+\\.\\d+).*lladdr ([0-9a-fA-F:]{17})");
+                while ((line = br.readLine()) != null) {
+                    java.util.regex.Matcher m = pat.matcher(line);
+                    if (m.find()) macs.put(m.group(1), m.group(2).toUpperCase(Locale.US));
+                }
+                proc.waitFor();
+            } catch (Exception ignored) {}
+        }
         return macs;
+    }
+
+    private String vendorForMac(String mac) {
+        if (mac == null) return null;
+        SharedPreferences prefs = getSharedPreferences("router_manager", MODE_PRIVATE);
+        String cached = prefs.getString("vendor_" + mac.substring(0, 8), null);
+        if (cached != null) return cached.isEmpty() ? null : cached;
+        try {
+            HttpURLConnection conn = (HttpURLConnection) new URL(
+                    "https://api.macvendors.com/" + mac).openConnection();
+            conn.setConnectTimeout(4000);
+            conn.setReadTimeout(4000);
+            if (conn.getResponseCode() == 200) {
+                BufferedReader br = new BufferedReader(new java.io.InputStreamReader(conn.getInputStream()));
+                String vendor = br.readLine();
+                if (vendor != null && !vendor.trim().isEmpty()) {
+                    prefs.edit().putString("vendor_" + mac.substring(0, 8), vendor.trim()).apply();
+                    return vendor.trim();
+                }
+            }
+        } catch (Exception ignored) {}
+        prefs.edit().putString("vendor_" + mac.substring(0, 8), "").apply();
+        return null;
     }
 
     private void speedTest() {
