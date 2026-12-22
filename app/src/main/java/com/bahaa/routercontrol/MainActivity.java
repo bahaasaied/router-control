@@ -884,16 +884,19 @@ public class MainActivity extends AppCompatActivity {
             @JavascriptInterface public void onRouterText(String bodyText) {
                 importRouterDevices(bodyText);
             }
+            @JavascriptInterface public void onRouterRows(String rows) {
+                importRouterRows(rows);
+            }
         }, "RawtaryBridge");
         webView.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView view, String url) {
                 runPendingClicks();
                 if (importMode) {
                     view.postDelayed(() -> view.evaluateJavascript(
-                        "(function(){var t='';function walk(w){try{t+=w.document.body.innerText+'\n';for(var i=0;i<w.frames.length;i++)walk(w.frames[i]);}catch(e){}}walk(window);try{RawtaryBridge.onRouterText(t);}catch(e){}if(!window.__rawtaryTimer){window.__rawtaryTimer=setInterval(function(){var t2='';function w2(w){try{t2+=w.document.body.innerText+'\\n';for(var i=0;i<w.frames.length;i++)w2(w.frames[i]);}catch(e){}}w2(window);try{RawtaryBridge.onRouterText(t2);}catch(e){}},3000);}})()",
+                        "(function(){var t='';function walk(w){try{t+=w.document.body.innerText+'\n';for(var i=0;i<w.frames.length;i++)walk(w.frames[i]);}catch(e){}}walk(window);try{RawtaryBridge.onRouterText(t);}catch(e){}try{var rows='';function wr(w){try{var trs=w.document.querySelectorAll('tr');for(var i=0;i<trs.length;i++){var cells=trs[i].querySelectorAll('td,th');var parts=[];for(var j=0;j<cells.length;j++)parts.push(cells[j].innerText.trim());if(parts.length)rows+=parts.join('|')+'\\n';}for(var k=0;k<w.frames.length;k++)wr(w.frames[k]);}catch(e){}}wr(window);RawtaryBridge.onRouterRows(rows);}catch(e){}if(!window.__rawtaryTimer){window.__rawtaryTimer=setInterval(function(){var t2='';function w2(w){try{t2+=w.document.body.innerText+'\\n';for(var i=0;i<w.frames.length;i++)w2(w.frames[i]);}catch(e){}}w2(window);try{RawtaryBridge.onRouterText(t2);}catch(e){}},3000);}})()",
                         null), 2500);
                     view.postDelayed(() -> view.evaluateJavascript(
-                        "(function(){var t='';function walk(w){try{t+=w.document.body.innerText+'\n';for(var i=0;i<w.frames.length;i++)walk(w.frames[i]);}catch(e){}}walk(window);try{RawtaryBridge.onRouterText(t);}catch(e){}if(!window.__rawtaryTimer){window.__rawtaryTimer=setInterval(function(){var t2='';function w2(w){try{t2+=w.document.body.innerText+'\\n';for(var i=0;i<w.frames.length;i++)w2(w.frames[i]);}catch(e){}}w2(window);try{RawtaryBridge.onRouterText(t2);}catch(e){}},3000);}})()",
+                        "(function(){var t='';function walk(w){try{t+=w.document.body.innerText+'\n';for(var i=0;i<w.frames.length;i++)walk(w.frames[i]);}catch(e){}}walk(window);try{RawtaryBridge.onRouterText(t);}catch(e){}try{var rows='';function wr(w){try{var trs=w.document.querySelectorAll('tr');for(var i=0;i<trs.length;i++){var cells=trs[i].querySelectorAll('td,th');var parts=[];for(var j=0;j<cells.length;j++)parts.push(cells[j].innerText.trim());if(parts.length)rows+=parts.join('|')+'\\n';}for(var k=0;k<w.frames.length;k++)wr(w.frames[k]);}catch(e){}}wr(window);RawtaryBridge.onRouterRows(rows);}catch(e){}if(!window.__rawtaryTimer){window.__rawtaryTimer=setInterval(function(){var t2='';function w2(w){try{t2+=w.document.body.innerText+'\\n';for(var i=0;i<w.frames.length;i++)w2(w.frames[i]);}catch(e){}}w2(window);try{RawtaryBridge.onRouterText(t2);}catch(e){}},3000);}})()",
                         null), 6000);
                 }
             }
@@ -1209,6 +1212,41 @@ public class MainActivity extends AppCompatActivity {
     }
 
 
+
+    private void importRouterRows(String rows) {
+        if (rows == null) return;
+        java.util.regex.Pattern ipPat = java.util.regex.Pattern.compile("^\\d+\\.\\d+\\.\\d+\\.\\d+$");
+        java.util.regex.Pattern macPat = java.util.regex.Pattern.compile("^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$");
+        SharedPreferences prefs = getSharedPreferences("router_manager", MODE_PRIVATE);
+        int imported = 0;
+        for (String row : rows.split("\n")) {
+            String ip = null, mac = null, host = null;
+            for (String cell : row.split("\\|")) {
+                String c = cell.trim();
+                if (ipPat.matcher(c).matches()) ip = c;
+                else if (macPat.matcher(c).matches()) mac = c.replace("-", ":").toUpperCase(Locale.US);
+                else if (host == null && c.length() >= 3 && c.matches(".*[A-Za-z].*")
+                        && !c.contains(":") && !c.matches("(?i)-?\\d+\\s*dBm")
+                        && !c.matches("(?i)active clients|ip address|mac address|host name|interface|uptime|noise|rssi|wlan.*|eth.*|ipv4|ipv6|edit|add|remove"))
+                    host = c;
+            }
+            if (mac != null && host != null) {
+                prefs.edit().putString("name_" + mac, host).apply();
+                if (ip != null) prefs.edit().putString("name_" + ip, host).apply();
+                saveMacEntry(mac, host);
+                imported++;
+            }
+        }
+        final int count = imported;
+        if (count > 0) {
+            importMode = false;
+            runOnUiThread(() -> {
+                Toast.makeText(this, "تم استيراد " + count + " جهاز بأسمائهم من الراوتر ✓ اقفل الصفحة واعمل فحص", Toast.LENGTH_LONG).show();
+                renderMacList();
+            });
+        }
+    }
+
     private void importRouterDevices(String bodyText) {
         if (bodyText == null) return;
         String[] tokens = bodyText.split("\\s+");
@@ -1226,7 +1264,7 @@ public class MainActivity extends AppCompatActivity {
                 if (host == null && tok.length() >= 3 && tok.matches(".*[A-Za-z].*")
                         && !macPat.matcher(tok).matches() && !ipPat.matcher(tok).matches()
                         && !tok.matches("(?i)-?\\d+dBm") && !tok.contains(":")
-                        && !tok.matches("(?i)active|clients|host|name|mac|address|interface|uptime|noise|rssi|wlan.*|eth.*|status|wi-fi|network|applications|system|information|logout|home|edit|add|remove|selected|apply|existing|filtering|only|allow|deny|disable|enable|save|settings"))
+                        && !tok.matches("(?i)active|clients|host|name|mac|address|interface|uptime|noise|rssi|wlan.*|eth.*|status|wi-fi|network|applications|system|information|logout|home|edit|add|remove|ipv4|ipv6|selected|apply|existing|filtering|only|allow|deny|disable|enable|save|settings"))
                     host = tok;
             }
             if (host != null) {
