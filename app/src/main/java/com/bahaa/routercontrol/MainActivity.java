@@ -1359,7 +1359,7 @@ public class MainActivity extends AppCompatActivity {
             + "if(dist<bestDist){bestDist=dist;bestCb=cbs[j];}}}"
             + "if(bestCb&&bestDist<60){if(bestCb.checked!==(action=='hide'))bestCb.click();"
             + "bestCb.checked=(action=='hide');fire(bestCb);done=clickText(['apply settings','apply','save']);}}"
-            + "if(!done){try{RawtaryBridge.onNavLog('مش لاقي خانة إخفاء الشبكة');}catch(e){}}}"
+            + "if(done){try{RawtaryBridge.onNavLog('علمت على الخانة ودست Apply');}catch(e){}}else{try{RawtaryBridge.onNavLog(label?'لقيت الاسم بس مش الخانة':'مش لاقي اسم الخانة');}catch(e){}}}"
             + "else if(action=='addmac'){var el=findInput(['mac'],'text')||findInput(['mac'],'');"
             + "if(el){el.value=value;fire(el);done=clickText(['add']);setTimeout(function(){clickText(['apply settings','apply','save']);},1500);}}"
             + "else if(action=='whitelist_off'||action=='whitelist_on'){var ds=docs();"
@@ -1378,6 +1378,7 @@ public class MainActivity extends AppCompatActivity {
         view.postDelayed(() -> view.evaluateJavascript(js, null), 7000);
         view.postDelayed(() -> view.evaluateJavascript(js, null), 13000);
         view.postDelayed(() -> view.evaluateJavascript(js, null), 20000);
+        view.postDelayed(() -> view.evaluateJavascript(js, null), 27000);
     }
 
     private void importRouterRows(String rows) {
