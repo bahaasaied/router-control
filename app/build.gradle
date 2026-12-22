@@ -30,13 +30,14 @@ android {
         applicationId 'com.bahaa.routercontrol'
         minSdk 26
         targetSdk 34
-        versionCode 8
-        versionName '1.7'
+        versionCode 9
+        versionName '1.8'
     }
 }
 
 dependencies {
     implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.work:work-runtime:2.9.0'
 }
 
 configurations.all {

@@ -37,6 +37,12 @@ import android.widget.TextView;
 import android.widget.Toast;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.work.Constraints;
+import androidx.work.ExistingPeriodicWorkPolicy;
+import androidx.work.NetworkType;
+import androidx.work.PeriodicWorkRequest;
+import androidx.work.WorkManager;
+import java.util.concurrent.TimeUnit;
 import java.io.BufferedReader;
 import java.io.FileReader;
 import java.io.InputStream;
@@ -750,6 +756,23 @@ public class MainActivity extends AppCompatActivity {
         content.addView(outlinedButton("فتح صفحة الراوتر", v -> openRouterPage(passwordSteps())));
         content.addView(tealButton("فحص التحديثات ⬇", v -> checkForUpdate(true)));
         content.addView(text("إصدار التطبيق: " + appVersion(), 13, TEXT_MUTED, false));
+        content.addView(tealButton("تنبيه جهاز جديد: " + (prefOn("monitor_enabled") ? "شغال ✓" : "مقفول"), v -> {
+            boolean on = !prefOn("monitor_enabled");
+            setPref("monitor_enabled", on);
+            if (on) { requestNotifyPermission(); scheduleMonitor(); }
+            else WorkManager.getInstance(this).cancelUniqueWork("monitor");
+            Toast.makeText(this, on ? "تنبيه الجهاز الجديد اشتغل، أول فحص هيبقى الأساس ومش هيبعت تنبيه" : "تنبيه الجهاز الجديد اتقفل", Toast.LENGTH_LONG).show();
+            recreate();
+        }));
+        content.addView(tealButton("اختبار سرعة تلقائي يومي: " + (prefOn("auto_speed_enabled") ? "شغال ✓" : "مقفول"), v -> {
+            boolean on = !prefOn("auto_speed_enabled");
+            setPref("auto_speed_enabled", on);
+            if (on) { requestNotifyPermission(); scheduleAutoSpeed(); }
+            else WorkManager.getInstance(this).cancelUniqueWork("auto_speed");
+            Toast.makeText(this, on ? "اختبار السرعة التلقائي اشتغل، هيقيس مرة كل يوم ويبعت لك النتيجة" : "اختبار السرعة التلقائي اتقفل", Toast.LENGTH_LONG).show();
+            recreate();
+        }));
+
 
         return screenScroll(content);
     }
@@ -1037,6 +1060,32 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
+
+
+    private boolean prefOn(String key) {
+        return getSharedPreferences("router_manager", MODE_PRIVATE).getBoolean(key, false);
+    }
+    private void setPref(String key, boolean value) {
+        getSharedPreferences("router_manager", MODE_PRIVATE).edit().putBoolean(key, value).apply();
+    }
+    private void requestNotifyPermission() {
+        if (Build.VERSION.SDK_INT >= 33)
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 42);
+    }
+    private void scheduleMonitor() {
+        Constraints c = new Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build();
+        PeriodicWorkRequest req = new PeriodicWorkRequest.Builder(MonitorWorker.class, 15, TimeUnit.MINUTES)
+                .setConstraints(c).build();
+        WorkManager.getInstance(this).enqueueUniquePeriodicWork("monitor",
+                ExistingPeriodicWorkPolicy.UPDATE, req);
+    }
+    private void scheduleAutoSpeed() {
+        Constraints c = new Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build();
+        PeriodicWorkRequest req = new PeriodicWorkRequest.Builder(SpeedWorker.class, 24, TimeUnit.HOURS)
+                .setConstraints(c).build();
+        WorkManager.getInstance(this).enqueueUniquePeriodicWork("auto_speed",
+                ExistingPeriodicWorkPolicy.UPDATE, req);
+    }
 
     // ---------- قائمة الـ MAC المسموح لها (محفوظة في التطبيق) ----------
     private java.util.List<String[]> macEntries() {
