@@ -932,6 +932,19 @@ public class MainActivity extends AppCompatActivity {
                 null);
             Toast.makeText(this, "بقرأ أسماء الأجهزة من الصفحة...", Toast.LENGTH_SHORT).show();
         });
+        Button dumpBtn = new Button(this);
+        dumpBtn.setText("تشخيص");
+        dumpBtn.setTextColor(Color.WHITE);
+        dumpBtn.setAllCaps(false);
+        dumpBtn.setBackground(rounded(TEAL, 12));
+        dumpBtn.setOnClickListener(v -> webView.evaluateJavascript(
+            "(function(){var out='URL:'+location.href+'\\n';function walk(w){try{out+='FRAME:'+w.location.href+'\\n';"
+            + "var ins=w.document.querySelectorAll('input,select,button');"
+            + "for(var i=0;i<ins.length;i++){out+=ins[i].tagName+' type='+(ins[i].type||'')+' name='+(ins[i].name||'')+' id='+(ins[i].id||'')+' checked='+(ins[i].checked||'')+' text='+((ins[i].innerText||ins[i].value||'')+'').trim().slice(0,40)+'\\n';}"
+            + "for(var k=0;k<w.frames.length;k++)walk(w.frames[k]);}catch(e){out+='ERR '+e+'\\n';}}walk(window);"
+            + "try{RawtaryBridge.onDump(out);}catch(e){}})()",
+            null));
+        header.addView(dumpBtn);
         header.addView(importNow);
         header.addView(close);
         overlay.addView(header);
@@ -952,6 +965,13 @@ public class MainActivity extends AppCompatActivity {
             }
             @JavascriptInterface public void onRouterRows(String rows) {
                 importRouterRows(rows);
+            }
+            @JavascriptInterface public void onDump(String dump) {
+                runOnUiThread(() -> {
+                    android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("dump", dump));
+                    Toast.makeText(MainActivity.this, "اتنسخ التشخيص، الصقه في الشات", Toast.LENGTH_LONG).show();
+                });
             }
             @JavascriptInterface public void onNavLog(String msg) {
                 runOnUiThread(() -> Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show());
