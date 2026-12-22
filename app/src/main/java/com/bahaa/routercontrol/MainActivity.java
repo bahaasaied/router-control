@@ -322,18 +322,12 @@ public class MainActivity extends AppCompatActivity {
         content.addView(info);
 
         // 4 action tiles
-        int widthDp = (int) (getResources().getDisplayMetrics().widthPixels
-                / getResources().getDisplayMetrics().density);
         LinearLayout tiles = new LinearLayout(this);
-        tiles.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout tilesRow1 = new LinearLayout(this);
-        tilesRow1.setOrientation(LinearLayout.HORIZONTAL);
-        tilesRow1.setPadding(dp(12), dp(4), dp(12), 0);
-        LinearLayout tilesRow2 = widthDp < 380 ? new LinearLayout(this) : tilesRow1;
-        if (tilesRow2 != tilesRow1) {
-            tilesRow2.setOrientation(LinearLayout.HORIZONTAL);
-            tilesRow2.setPadding(dp(12), 0, dp(12), dp(4));
-        }
+        tiles.setOrientation(LinearLayout.HORIZONTAL);
+        tiles.setPadding(dp(12), dp(4), dp(12), dp(4));
+        tiles.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout tilesRow1 = tiles;
+        LinearLayout tilesRow2 = tiles;
         tilesRow1.addView(tile("▦", "الأجهزة", v -> { showScreen(devicesScreen, 1); scanDevices(); }));
         tilesRow1.addView(tile("◔", "اختبار السرعة", v -> showScreen(speedScreen, 0)));
         tilesRow2.addView(tile("≋", "قوة الإشارة", v -> showSignalStrength()));
@@ -343,8 +337,6 @@ public class MainActivity extends AppCompatActivity {
                 () -> openRouterPage(
                     "إعادة التشغيل: هنوصلك لصفحة SYSTEM > Reboot/Restore. سجل دخول لو طلب، وبعدين اضغط زرار Reboot بنفسك للتأكيد، واستنى دقيقتين لحد ما الشبكة ترجع.",
                     "SYSTEM", "Reboot/Restore"))));
-        tiles.addView(tilesRow1);
-        if (tilesRow2 != tilesRow1) tiles.addView(tilesRow2);
         content.addView(tiles);
 
         content.addView(tealButton("تغيير اسم الشبكة ✎", v -> openRouterPage(
@@ -380,7 +372,8 @@ public class MainActivity extends AppCompatActivity {
         t.setLayoutParams(lp);
         TextView iconView = text(icon, 24, TEAL, true);
         iconView.setGravity(Gravity.CENTER);
-        TextView labelView = text(label, 13, TEXT_DARK, true);
+        TextView labelView = text(label, 12, TEXT_DARK, true);
+        labelView.setSingleLine(true);
         labelView.setGravity(Gravity.CENTER);
         t.addView(iconView);
         t.addView(labelView);
